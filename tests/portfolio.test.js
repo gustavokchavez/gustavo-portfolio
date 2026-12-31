@@ -56,6 +56,7 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
     };
     w.HTMLDialogElement.prototype.close = function () {
       this.open = false;
+      this.dispatchEvent(new w.Event("close"));
     };
   }
   w.eval(result.output.find((o) => o.type === "chunk").code);
@@ -165,7 +166,7 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
   await until(() => one(".platter"));
   const wheel = one(".platter");
   const selected = (i) =>
-    one(".interest-row button[aria-pressed=true] strong")?.textContent ===
+    one(".interest-select[aria-pressed=true] strong")?.textContent ===
       interests[i].label &&
     wheel.getAttribute("aria-valuetext") === interests[i].label &&
     one(".platter .label b").textContent === interests[i].stamp;
@@ -180,11 +181,49 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
       "https://www.strava.com/athletes/128219477",
     ],
   );
-  assert.equal(
-    all(".photos").length,
-    interests.filter((item) => item.photos?.length).length,
-  );
+  const albums = interests.filter((item) => item.photos?.length);
+  assert.equal(all(".photos").length, albums.length);
   assert.ok(selected(0));
+  const viewerKey = (key) =>
+    one(".photo-viewer[open] button").dispatchEvent(
+      new w.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+    );
+  for (const [i, { photos, album, label }] of albums.entries()) {
+    const gallery = all(".photos")[i];
+    assert.equal(gallery.getAttribute("aria-label"), album ?? label);
+    assert.equal(
+      gallery.querySelectorAll(".photo-preview").length,
+      Math.min(4, photos.length),
+    );
+    assert.equal(one(".photo-stage img"), null);
+    gallery.querySelector(".photo-preview").click();
+    const showing = (photo) =>
+      one(".photo-viewer[open] .photo-stage img")?.getAttribute("src") ===
+      photo.src;
+    await until(() => showing(photos[0]));
+    assert.equal(one(".photo-stage img").alt, photos[0].alt);
+    if (photos.length === 1) {
+      assert.equal(one(".photo-nav"), null);
+      click('[aria-label="Close gallery"]');
+    } else {
+      const strip = all(".photo-strip button");
+      assert.equal(strip.length, photos.length);
+      viewerKey("ArrowLeft");
+      await until(() => showing(photos.at(-1)));
+      assert.equal(strip.at(-1).getAttribute("aria-current"), "true");
+      const area = one(".photo-stage");
+      pointer(area, "pointerdown", 230, 80);
+      pointer(area, "pointerup", 100, 85);
+      await until(() => showing(photos[0]));
+      click('[aria-label="Next photo"]');
+      await until(() => showing(photos[1]));
+      strip[0].click();
+      await until(() => showing(photos[0]));
+      viewerKey("Escape");
+    }
+    await until(() => !one(".photo-viewer[open]") && !one(".photo-stage"));
+    assert.ok(selected(0), "Gallery controls leave the record in place");
+  }
   pointer(wheel, "pointerdown", 335, 422);
   pointer(wheel, "pointermove", 195, 562);
   pointer(wheel, "pointerup", 195, 562);
@@ -195,7 +234,7 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
   await until(() => selected(0));
   key("ArrowLeft");
   await until(() => selected(3));
-  all(".interest-row button")[2].click();
+  all(".interest-select")[2].click();
   await until(() => selected(2));
   wheel.dispatchEvent(
     new w.KeyboardEvent("keydown", { key: "Home", bubbles: true }),

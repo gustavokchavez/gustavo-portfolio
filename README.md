@@ -52,7 +52,7 @@ The [deployment step](scripts/prepare-music.mjs) checks the downloaded M4A files
 
 The work waveform is a visual timeline. Its cue lengths give the current role more space. The Salesforce cue covers the data product lifecycle, observability, AI readiness and semantic evaluation. The record highlights one interest at a time while keeping all four facts and both profile links visible.
 
-To add a photo, place a web-ready image in `public/photos/` and add an entry such as `{ src: "/photos/game-day.jpg", alt: "Longhorns taking the field at DKR" }` to the relevant `photos` array in [src/portfolio.js](src/portfolio.js). Each thumbnail links to its full-size image. Empty arrays take up no space.
+To add a photo, place a web-ready image in `public/photos/` and add an entry such as `{ src: "/photos/game-day.jpg", alt: "Longhorns taking the field at DKR" }` to the relevant `photos` array in [src/portfolio.js](src/portfolio.js). Use the optional `thumb` field for a smaller preview and `album` on the interest for the gallery title. The list shows up to four photos per interest, or one cover on small screens. Set `focus` to a percentage to adjust the vertical framing of a thumbnail. Tap one to see the whole set, swipe or use the arrow keys to browse, and press Escape to return. Empty albums stay hidden. The galleries use WebP copies with camera metadata removed. Keep the originals outside this public repository.
 
 ## Verify changes
 

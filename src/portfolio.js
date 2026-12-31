@@ -114,6 +114,11 @@ export const projects = [
     url: "https://github.com/gustavokchavez/gustavo-portfolio",
   },
 ];
+function photo(name, alt, focus = "50%") {
+  const path = "/photos/" + name;
+  return { src: path + ".webp", thumb: path + "-small.webp", alt, focus };
+}
+
 export const interests = [
   {
     label: "DJing",
@@ -123,23 +128,119 @@ export const interests = [
       name: "Spotify",
       url: "https://open.spotify.com/user/gustavokchavez",
     },
-    photos: [],
+    album: "Concert photos",
+    photos: [
+      photo(
+        "concerts/mirrorball",
+        "Light scatters from a mirror ball above the Franky Rizardo stage.",
+        "59%",
+      ),
+      photo(
+        "concerts/red-lasers",
+        "Red lasers fan out above the crowd between white spotlights.",
+        "70%",
+      ),
+      photo(
+        "concerts/blue-haze",
+        "Hands reach up through blue haze under a disco ball.",
+        "70%",
+      ),
+      photo(
+        "concerts/yellow-beam",
+        "A yellow beam cuts across the DJ booth as a DJ leans over the mixer.",
+        "66%",
+      ),
+      photo(
+        "concerts/red-haze",
+        "Phones rise in front of the Max Styler stage screen in red haze.",
+      ),
+      photo(
+        "concerts/violet-lights",
+        "Violet ceiling lights meet above a DJ and a black-and-white video screen.",
+      ),
+      photo(
+        "concerts/orange-flowers",
+        "A DJ plays in front of a projection of a face framed by orange flowers.",
+      ),
+      photo(
+        "concerts/chrome-hands",
+        "Giant chrome hands hang over two DJs against black-and-white visuals.",
+      ),
+      photo(
+        "concerts/red-hands",
+        "The suspended hands and the entire crowd glow red.",
+      ),
+      photo(
+        "concerts/raised-hands",
+        "A DJ and the crowd raise their hands in front of the Dom Dolla sign.",
+      ),
+      photo(
+        "concerts/spotlight",
+        "A performer in a red beanie stands under a single white spotlight.",
+      ),
+    ],
   },
   {
     label: "Soccer",
     body: "Liverpool FC",
     stamp: "LFC",
+    photos: [
+      photo(
+        "soccer-at-dusk",
+        "A player in a yellow training vest runs toward the ball at dusk.",
+        "72%",
+      ),
+    ],
   },
   {
     label: "Texas football",
     body: "UT Austin alum and Longhorns season ticket holder.",
     stamp: "UT",
-    photos: [],
+    photos: [
+      photo(
+        "texas-under-the-lights",
+        "Fans raise their horns as the Longhorns line up under the stadium lights.",
+        "86%",
+      ),
+      photo(
+        "texas-field",
+        "Fans in burnt orange fill the field at Darrell K Royal–Texas Memorial Stadium.",
+        "56%",
+      ),
+      photo(
+        "texas-graduation",
+        "Seven graduates in stoles line up on the football field in an empty stadium.",
+        "70%",
+      ),
+    ],
   },
   {
     label: "Running",
     body: "Training for my first marathon in Los Angeles on March 7, 2027.",
     stamp: "26.2",
     link: { name: "Strava", url: "https://www.strava.com/athletes/128219477" },
+    album: "Running in Austin",
+    photos: [
+      photo(
+        "cap10k",
+        "A runner in a tan cap passes a railway bridge on the wet Cap10K course.",
+        "16%",
+      ),
+      photo(
+        "austin-medal",
+        "A runner holds up a finisher’s medal on Congress Avenue with the Texas Capitol behind him.",
+        "75%",
+      ),
+      photo(
+        "post-race",
+        "A runner shows off a medal beneath the trees after the race.",
+        "49%",
+      ),
+      photo(
+        "austin-skyline",
+        "Downtown Austin and the bridge reflected in Lady Bird Lake.",
+        "75%",
+      ),
+    ],
   },
 ];

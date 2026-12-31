@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { work, projects, interests } from "../portfolio.js";
 import { two } from "../mixer/math.js";
+import { PhotoGallery } from "./PhotoGallery.jsx";
 
 const wrap = (n, total) => ((n % total) + total) % total;
 
@@ -364,7 +365,11 @@ export function Interests() {
         <ol className="interest-list">
           {interests.map((item, i) => (
             <li key={item.label} className="interest-row">
-              <button aria-pressed={i === index} onClick={() => select(i)}>
+              <button
+                className="interest-select"
+                aria-pressed={i === index}
+                onClick={() => select(i)}
+              >
                 <span className="micro" aria-hidden="true">
                   {two(i + 1)}
                 </span>
@@ -384,13 +389,10 @@ export function Interests() {
                 </a>
               )}
               {item.photos?.length > 0 && (
-                <div className="photos">
-                  {item.photos.map(({ src, alt }) => (
-                    <a key={src} href={src} target="_blank" rel="noreferrer">
-                      <img src={src} alt={alt} loading="lazy" />
-                    </a>
-                  ))}
-                </div>
+                <PhotoGallery
+                  title={item.album ?? item.label}
+                  photos={item.photos}
+                />
               )}
             </li>
           ))}
