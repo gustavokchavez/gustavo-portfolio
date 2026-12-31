@@ -9,7 +9,7 @@ import {
   panAt,
   cutoffAt,
 } from "../src/mixer/audio.js";
-import { dimensions } from "../src/mixer/math.js";
+import { dimensions, nearestTurn } from "../src/mixer/math.js";
 import { settingFromDrag } from "../src/mixer/scene.js";
 
 test("volume reaches silence and unity, pan centers and the filter opens", () => {
@@ -53,6 +53,11 @@ test("changing one channel updates only its post-filter gain, even before playba
     }),
     createBiquadFilter: () => ({ ...node(), frequency: param(), Q: param() }),
     createAnalyser: node,
+    sampleRate: 44100,
+    createBuffer: () => ({ getChannelData: () => new Float32Array(8) }),
+    createDelay: () => ({ ...node(), delayTime: param() }),
+    createConvolver: node,
+    createWaveShaper: node,
   };
   const audio = new MixerAudio();
   audio.set("levels", 0, 0);
@@ -72,35 +77,35 @@ test("changing one channel updates only its post-filter gain, even before playba
   assert.equal(ch[0].filter.frequency.value, 20000);
   assert.equal(ch[0].fader.gain.value, 0.25);
 });
-test("all pad centers remain on screen and clear of stories in portrait and landscape", () => {
+
+test("mixer faces forward on entry and keeps three navigation pads or four play pads in bounds", () => {
   for (const [w, h] of [
-    [320, 730],
-    [390, 844],
-    [680, 730],
-    [768, 1024],
-    [1024, 600],
-    [1280, 720],
-    [1440, 900],
-    [1920, 1080],
+    [320, 415],
+    [390, 650],
+    [680, 600],
+    [768, 838],
+    [1024, 445],
+    [1280, 590],
+    [1440, 745],
+    [1920, 900],
   ]) {
-    for (const mix of [0, 1])
-      for (const px of [-1, 0, 1])
-        for (const py of [-1, 0, 1]) {
-          const { project } = dimensions(w, h, {
-            mix,
-            px,
-            py,
-            elapsed: 4,
-            beat: 0,
-          });
-          for (let i = 0; i < 4; i++) {
-            const [x, y] = project(64 + 104 * i, 418, 15);
-            assert(
-              x > 0 && x < w && y > 60 && y < h - 40,
-              `${w}×${h} pad ${i} at ${x},${y}`,
-            );
-            if (mix) assert(w <= 680 ? y > 320 : x > 0.42 * w);
-          }
+    for (const elapsed of [0, 1.3]) {
+      const { front, project } = dimensions(w, h, { elapsed });
+      assert(front > 0.975);
+      for (const n of [3, 4])
+        for (let i = 0; i < n; i++) {
+          const [x, y] = project(13 + ((i + 0.5) * 414) / n, 418, 15);
+          assert(x > 0 && x < w && y > 60 && y < h - 15);
         }
+    }
+  }
+});
+test("free rotation can pass the back of the case on both axes", () => {
+  for (const axis of ["spin", "lift"]) {
+    const face = (n) =>
+      dimensions(640, 680, { elapsed: 2, [axis]: n * Math.PI }).front;
+    assert(face(-1) < -0.98 && face(1) < -0.98);
+    assert(face(2) > 0.98 && face(4) > 0.98);
+    assert(Math.abs(nearestTurn(Math.PI * 4 + 0.44) - 0.44) < 1e-6);
   }
 });

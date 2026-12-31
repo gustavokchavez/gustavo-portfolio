@@ -84,7 +84,8 @@ export function hardware(canvas, black) {
         c.fillStyle = color;
         c.textAlign = "center";
         c.textBaseline = "middle";
-        c.font = "600 " + size + 'px "Helvetica Neue", Arial, sans-serif';
+        c.font =
+          "600 " + size + 'px "Familjen Grotesk Variable", Arial, sans-serif';
         lines.forEach((s, i) =>
           c.fillText(
             s,
@@ -138,7 +139,7 @@ export function hardware(canvas, black) {
     false,
   );
   shadow.m.opacity = black ? 0.93 : 0.5;
-  plane(rig, 15, -10, -58, 615, 624, shadow.m);
+  const softShadow = plane(rig, 15, -10, -58, 615, 624, shadow.m);
   const floor = plane(
     rig,
     0,
@@ -159,6 +160,35 @@ export function hardware(canvas, black) {
   box(rig, 0, 0, -15, 439, 470, 8, 3, seam);
   box(rig, 0, 0, -8, 440, 472, 15, 7, shell);
   box(rig, 0, 0, -1.1, 434, 466, 2, 1, shell);
+  // A full turn reveals a vented rear plate and a printed product tag.
+  const rear = group(rig, 0, 0, -44.5);
+  rear.rotation.y = Math.PI;
+  box(rear, 0, 0, 0, 412, 442, 3, 12, seam);
+  const badge = textured(760, 456, (c) => {
+    c.fillStyle = "#25262a";
+    c.fillRect(0, 0, 760, 456);
+    c.fillStyle = "#deddda";
+    c.font = 'bold 108px "Familjen Grotesk Variable", sans-serif';
+    c.fillText("GC–04", 44, 132);
+    c.font = "26px monospace";
+    c.fillText("FOUR CHANNEL MIXER", 48, 190);
+    c.fillStyle = "#96979b";
+    c.fillText("Designed by Gustavo Chavez", 48, 313);
+    c.fillText("Austin, Texas   /   Nº 0001", 48, 364);
+    inks.forEach((color, i) => {
+      c.fillStyle = color;
+      c.fillRect(530 + 36 * i, 68, 24, 60);
+    });
+  });
+  plane(rear, 0, 0, 1.7, 260, 156, badge.m);
+  for (const sign of [-1, 1]) {
+    for (let i = -7; i <= 7; i++)
+      box(rear, i * 14, sign * 146, 1.6, 5, 39, 1.5, 0.74, groove, false);
+    for (const side of [-1, 1]) {
+      cyl(rear, side * 175, sign * 188, 3, 18, 9, groove);
+      cyl(rear, side * 175, sign * 188, 7, 7, 1.1, resin);
+    }
+  }
   const face = textured(1284, 1380, (c) => {
     c.scale(3, 3);
     c.translate(-6, -6);
@@ -170,7 +200,8 @@ export function hardware(canvas, black) {
     }
     const fg = black ? "#eaebee" : "#272a2d";
     const stamp = (s, x, y, size, bold = 600) => {
-      c.font = bold + " " + size + 'px "Helvetica Neue",Arial,sans-serif';
+      c.font =
+        bold + " " + size + 'px "Familjen Grotesk Variable",Arial,sans-serif';
       c.fillStyle = fg;
       c.fillText(s, x, y);
     };
@@ -189,7 +220,7 @@ export function hardware(canvas, black) {
       c.fill();
     };
     stamp("GC–04", 26, 42, 24, 700);
-    stamp("WORK", 28, 61, 12);
+    stamp("MIX", 28, 61, 12);
     for (let i = 0; i < 6; i++) disk(80 + i * 5, 57, 1.35, fg);
     for (let i = 0; i < 6; i++)
       for (let j = 0; j < 6; j++) {
@@ -344,23 +375,48 @@ export function hardware(canvas, black) {
       flat(0xf4f4f2),
       false,
     );
-    const pad = group(rig, x, -182, 2);
-    box(rig, x, -182, 1.2, 95, 64, 3.3, 1.6, groove);
-    const key = box(pad, 0, 0, 6, 90, 59, 13, 4, cap);
-    box(pad, 0, 20, 12.84, 21, 3.5, 1.3, 0.58, electric[i], false);
-    ledLabel(
-      pad,
-      0,
-      -3,
-      12.68,
-      87,
-      41,
-      headings[i].split(" "),
-      black ? "#ffffff" : "#181a1c",
-      17.3,
-    );
-    return { status, slider, mark, top, low, lights, pad, key };
+    return { status, slider, mark, top, low, lights };
   });
+  function row(count) {
+    const parent = group(rig, 0, 0, 0);
+    const span = 414 / count;
+    const pads = Array.from({ length: count }, (_, i) => {
+      const x = span * (i - (count - 1) / 2);
+      const pad = group(parent, x, -182, 2);
+      box(parent, x, -182, 1.2, span - 8, 64, 3.3, 1.6, groove);
+      const key = box(pad, 0, 0, 6, span - 13, 59, 13, 4, cap);
+      box(pad, 0, 19, 12.84, 23, 3.5, 1.3, 0.58, electric[i], false);
+      const label = ledLabel(
+        pad,
+        0,
+        -4,
+        12.85,
+        span - 21,
+        33,
+        [count === 3 ? headings[i] : "▶  " + two(i + 1)],
+        "#ffffff",
+        count === 3 ? 18.7 : 16.5,
+      );
+      const pause =
+        count === 4
+          ? ledLabel(
+              pad,
+              0,
+              -4,
+              12.85,
+              span - 21,
+              33,
+              ["Ⅱ  " + two(i + 1)],
+              "#ffffff",
+              16.5,
+            )
+          : null;
+      return { key, pad, label, pause };
+    });
+    return { parent, pads };
+  }
+  const sectionRow = row(3),
+    playerRow = row(4);
   const green = flat(0x9ff9b8),
     orange = flat(0xff7943),
     gold = flat(0xfbef82),
@@ -383,22 +439,39 @@ export function hardware(canvas, black) {
     cam.projectionMatrix.elements[9] = (2 * cy) / h - 1;
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     rig.rotation.set(-pitch, yaw, -roll, "ZXY");
-    const { elapsed: t, hot, bank, levels, pressed, engage } = state;
+    const { elapsed: t, hot, levels, pressed, engage } = state;
+    const faceOn = Math.max(0, Math.cos(pitch) * Math.cos(yaw));
+    softShadow.visible = floor.visible = faceOn > 0.55;
+    floor.material.opacity = 0.42 * smooth((faceOn - 0.55) / 0.36);
+    shadow.m.opacity = 0.93 * smooth((faceOn - 0.55) / 0.36);
+    sectionRow.parent.visible = !state.deck;
+    playerRow.parent.visible = !!state.deck;
+    for (const [i, obj] of (state.deck
+      ? playerRow
+      : sectionRow
+    ).pads.entries()) {
+      const active = !!(state.deck && state.status?.[i]);
+      obj.pad.position.z =
+        (pressed === i ? -4 : 2 + (state.control ? 0 : engage[i] * 2)) +
+        (1 - smooth((t - 0.21 - i * 0.055) / 0.6)) * 18;
+      obj.key.material =
+        active || (!state.control && hot === i) ? padGlow : cap;
+      obj.label.visible = !active;
+      if (obj.pause) obj.pause.visible = active;
+    }
     for (let i = 0; i < 4; i++) {
       const v = lanes[i],
         value = levels[i],
-        settle = 1 - smooth((t - 0.24 - i * 0.105) / 0.74);
+        settle = 1 - smooth((t - 0.12 - i * 0.066) / 0.65);
       v.top.rotation.z = 2.42 - 4.84 * state.pan[i] + settle * 2;
       v.top.position.z = 3.4 + settle * 84;
       v.low.position.z = 3.4 + settle * 52;
       v.low.rotation.z = 2.42 - 4.84 * state.tone[i];
       v.slider.position.y = -129 + value * 121;
       v.slider.position.z = 2 + settle * 38;
-      v.mark.material = bank === i ? electric[i] : white;
-      v.pad.position.z = (pressed === i ? -5 : 2 + engage[i] * 2) + settle * 28;
-      v.key.material = bank === i || hot === i ? padGlow : cap;
-      v.status.material =
-        bank === i || hot === i || t < 1.7 ? electric[i] : off;
+      const active = state.status?.[i] || (state.control && hot === i);
+      v.mark.material = active ? electric[i] : white;
+      v.status.material = active || t < 1 ? electric[i] : off;
       v.lights.forEach(
         (q, k) =>
           (q.material =

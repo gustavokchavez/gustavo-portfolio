@@ -21,6 +21,40 @@ export function valueText(kind, n) {
   return n < 0.001 ? "Mute" : (20 * Math.log10(gainAt(n))).toFixed(1) + " dB";
 }
 
+// Parallel returns keep the dry signal intact, including at 0% wet.
+export function createEffects(ctx, source, output) {
+  const echo = ctx.createDelay(1);
+  echo.delayTime.value = 0.355;
+  const feedback = ctx.createGain();
+  feedback.gain.value = 0.38;
+  echo.connect(feedback).connect(echo);
+  const room = ctx.createConvolver();
+  const impulse = ctx.createBuffer(
+    2,
+    Math.round(1.35 * ctx.sampleRate),
+    ctx.sampleRate,
+  );
+  for (let k = 0; k < 2; k++) {
+    const channel = impulse.getChannelData(k);
+    for (let j = 0; j < channel.length; j++)
+      channel[j] = (2 * Math.random() - 1) * (1 - j / channel.length) ** 3;
+  }
+  room.buffer = impulse;
+  const drive = ctx.createWaveShaper();
+  drive.curve = Float32Array.from(
+    { length: 4097 },
+    (_, i) => Math.tanh((i / 2048 - 1) * 7) * 0.26,
+  );
+  drive.oversample = "2x";
+  const sends = [echo, room, drive].map((fx) => {
+    const wet = ctx.createGain();
+    wet.gain.value = 0;
+    source.connect(fx).connect(wet).connect(output);
+    return wet;
+  });
+  return (i, level) =>
+    sends[i].gain.setTargetAtTime(clip(level), ctx.currentTime, 0.02);
+}
 export function createBus(ctx, settings) {
   const master = ctx.createGain();
   master.gain.value = 0.45;
@@ -57,12 +91,15 @@ export function createBus(ctx, settings) {
     const target = { levels: gainAt, pan: panAt, tone: cutoffAt }[kind](value);
     param.setTargetAtTime(target, ctx.currentTime, 0.012);
   }
-  return { channels, update };
+  const setEffect = createEffects(ctx, master, limiter);
+  return { channels, update, setEffect };
 }
 
 export class MixerAudio {
   constructor() {
     this.values = defaultValues();
+    this.fx = [0, 0, 0];
+    this.pending = Array(4).fill(0);
     this.files = Array(4).fill(null);
     this.status = Array(4).fill(false);
     this.meters = [0, 0, 0, 0];
@@ -73,8 +110,13 @@ export class MixerAudio {
       if (!Context) throw Error("Audio is unavailable in this browser.");
       this.ctx = new Context();
       this.bus = createBus(this.ctx, this.values);
+      this.fx.forEach((v, i) => this.bus.setEffect(i, v));
     }
     if (this.ctx.state !== "running") await this.ctx.resume();
+  }
+  effect(i, v) {
+    this.fx[i] = clip(v);
+    this.bus?.setEffect(i, this.fx[i]);
   }
   set(kind, i, n) {
     const v = clip(n);
@@ -92,16 +134,19 @@ export class MixerAudio {
   async play(i) {
     const track = this.files[i];
     if (!track) return;
+    const ticket = ++this.pending[i];
     await this.enable();
-    if (track !== this.files[i]) return;
+    if (ticket !== this.pending[i] || track !== this.files[i]) return;
     if (!track.source) {
       track.source = this.ctx.createMediaElementSource(track.el);
       track.source.connect(this.bus.channels[i].input);
     }
     await track.el.play();
-    if (this.files[i] === track) this.status[i] = true;
+    if (this.files[i] === track && ticket === this.pending[i])
+      this.status[i] = true;
   }
   pause(i) {
+    this.pending[i]++;
     this.files[i]?.el.pause();
     this.status[i] = false;
   }
@@ -141,7 +186,10 @@ export class MixerAudio {
     this.test = gain;
     osc.onended = () => {
       gain.disconnect();
-      if (gain === this.test) this.test = null;
+      if (gain === this.test) {
+        this.test = null;
+        this.onChange?.();
+      }
     };
     osc.start(t);
     osc.stop(t + 3);

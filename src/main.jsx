@@ -2,11 +2,15 @@ import { createRoot } from "react-dom/client";
 import { useState, useEffect, useRef } from "react";
 import { useReducedMotion } from "motion/react";
 import BlurText from "./components/BlurText.jsx";
-import { intro, headings, stories } from "./portfolio.js";
+import { intro, headings } from "./portfolio.js";
 import { MixerAudio } from "./mixer/audio.js";
 import { mountScene } from "./mixer/scene.js";
 import { two, graphite } from "./mixer/math.js";
+import "@fontsource-variable/familjen-grotesk/wght.css";
+import "@fontsource/fragment-mono/latin-400.css";
+import { Work, Projects, Interests } from "./components/Stories.jsx";
 import "./styles.css";
+import "./stories.css";
 
 function Greeting({ enter }) {
   const reduce = useReducedMotion();
@@ -42,290 +46,233 @@ function Greeting({ enter }) {
   );
 }
 
-function Story({ bank, close }) {
-  const [page, go] = useState(0);
-  const [paid, toggle] = useState(false);
-  const parts = stories[bank],
-    entry = parts[page];
-  const reduce = useReducedMotion();
-  useEffect(() => {
-    function turn(e) {
-      if (
-        e.target instanceof HTMLInputElement ||
-        document.querySelector("dialog[open]") ||
-        e.altKey ||
-        e.metaKey ||
-        e.ctrlKey
-      )
-        return;
-      if (e.key === "ArrowLeft") go((n) => Math.max(0, n - 1));
-      if (e.key === "ArrowRight") go((n) => Math.min(parts.length - 1, n + 1));
-    }
-    document.addEventListener("keydown", turn);
-    return () => document.removeEventListener("keydown", turn);
-  }, [parts]);
+function Performance({ audio, update, play, inputs }) {
+  const [error, setError] = useState("");
   return (
-    <article style={{ "--hot": graphite[bank] }}>
-      <button className="all" onClick={close}>
-        ← &nbsp; All channels
-      </button>
-      <div className="entry" aria-live="polite">
-        <div className="eyebrow">
-          {headings[bank]} &nbsp; / &nbsp; {two(page + 1)} of{" "}
-          {two(parts.length)}
-        </div>
-        <div role="heading" aria-level="2" className="chapter">
-          {reduce ? (
-            entry[1]
-          ) : (
-            <BlurText
-              key={page}
-              text={entry[1]}
-              trigger="load"
-              animateBy="words"
-              delay={65}
-              distance={18}
-              stepDuration={0.23}
+    <aside className="fx" aria-label="Audio channels and effects">
+      <div className="legend">
+        <span>Input</span>
+        <span>Local audio only</span>
+      </div>
+      {audio.files.map((track, i) => (
+        <div className="strip" style={{ "--ink": graphite[i] }} key={i}>
+          <label title={track?.name}>
+            <span>{two(i + 1)}</span>
+            <b>{track?.name || "Load audio"}</b>
+            <input
+              ref={(el) => (inputs.current[i] = el)}
+              aria-label={"Load channel " + (i + 1)}
+              type="file"
+              accept="audio/*"
+              onChange={(e) => {
+                const file = e.target.files[0];
+                if (file) {
+                  audio.attach(i, file);
+                  update();
+                  e.target.value = "";
+                }
+              }}
             />
+          </label>
+          {track ? (
+            <>
+              <button onClick={() => play(i)}>
+                {audio.status[i] ? "Pause" : "Play"}
+              </button>
+              <button
+                aria-label={"Remove channel " + (i + 1)}
+                onClick={() => {
+                  audio.clear(i);
+                  update();
+                }}
+              >
+                ×
+              </button>
+            </>
+          ) : (
+            <button
+              className="check"
+              onClick={async () => {
+                try {
+                  await audio.check(i);
+                  update();
+                } catch {
+                  setError("Sound is unavailable on this device.");
+                }
+              }}
+            >
+              Test · 3s
+            </button>
           )}
         </div>
-        <p key={page} className="body">
-          {entry[2]}
-        </p>
-        {bank === 3 && page === 0 && (
-          <a
-            className="source"
-            href="https://github.com/gustavokchavez/gustavo-portfolio"
-            target="_blank"
-            rel="noreferrer"
-          >
-            See how I built the mixer ↗
-          </a>
-        )}
-        {bank === 0 && page === 2 && (
-          <div className="sample">
-            <button aria-pressed={!paid} onClick={() => toggle(false)}>
-              Signed in
-            </button>
-            <button aria-pressed={paid} onClick={() => toggle(true)}>
-              Paid
-            </button>
-            <output>{paid ? 39 : 64} / 100</output>
-          </div>
-        )}
-      </div>
-      <div className="cues" role="group" aria-label="Chapters">
-        {parts.map(([name], j) => (
-          <button
-            key={name}
-            aria-pressed={page === j}
-            aria-label={name}
-            onClick={() => go(j)}
-          />
-        ))}
-      </div>
-      <div className="turn">
-        <button
-          className="prev"
-          disabled={!page}
-          aria-label="Previous chapter"
-          onClick={() => go(page - 1)}
-        >
-          ←
-        </button>
-        {page < parts.length - 1 ? (
-          <button className="next" onClick={() => go(page + 1)}>
-            {parts[page + 1][0]} &nbsp; →
-          </button>
-        ) : (
-          <button onClick={close}>All channels ↗</button>
-        )}
-      </div>
-    </article>
-  );
-}
-
-function SoundPanel({ audio, close, wake }) {
-  const ref = useRef(null);
-  const [error, showError] = useState("");
-  const [, redraw] = useState(0);
-  function sync() {
-    redraw((x) => x + 1);
-    wake();
-  }
-  useEffect(() => {
-    const dlg = ref.current;
-    dlg.showModal();
-    return () => dlg.close();
-  }, []);
-  async function run(fn) {
-    showError("");
-    try {
-      await fn();
-    } catch {
-      showError("Couldn’t play this audio. Try a WAV or MP3.");
-    }
-    sync();
-  }
-  return (
-    <dialog
-      className="audio"
-      ref={ref}
-      aria-labelledby="sound-title"
-      onCancel={close}
-    >
-      <header>
-        <h2 id="sound-title">Sound check</h2>
-        <button onClick={close} aria-label="Close sound check">
-          ×
-        </button>
-      </header>
-      <p>
-        Load up to four audio files from this device. They stay in your browser
-        and loop until you pause them.
-      </p>
-      <div className="channels-audio">
-        {headings.map((name, i) => (
-          <div className="track" key={name}>
-            <div className="tracktitle">
-              <b style={{ background: graphite[i] }} />
-              {two(i + 1)} &nbsp; {name}
-            </div>
-            {audio.files[i] && (
-              <span className="filename">{audio.files[i].name}</span>
-            )}
-            <div className="row">
-              <button
-                onClick={() => ref.current.querySelectorAll("input")[i].click()}
-                aria-label={"Load audio for " + name}
-              >
-                {audio.files[i] ? "Replace" : "Load audio"}
-              </button>
-              <input
-                hidden
-                accept="audio/*"
-                type="file"
-                onChange={(e) => {
-                  const f = e.target.files[0];
-                  if (f) {
-                    audio.attach(i, f);
-                    e.target.value = "";
-                    showError("");
-                    sync();
-                  }
-                }}
-              />
-              {audio.files[i] ? (
-                <>
-                  <button
-                    aria-label={(audio.status[i] ? "Pause " : "Play ") + name}
-                    onClick={() =>
-                      run(() =>
-                        audio.status[i] ? audio.pause(i) : audio.play(i),
-                      )
-                    }
-                  >
-                    {audio.status[i] ? "Pause" : "Play"}
-                  </button>
-                  <button
-                    onClick={() => {
-                      audio.clear(i);
-                      sync();
-                    }}
-                  >
-                    Remove
-                  </button>
-                </>
-              ) : (
-                <button
-                  aria-label={"Play test tone on " + name}
-                  onClick={() =>
-                    run(async () => {
-                      await audio.check(i);
-                      wake();
-                      close();
-                    })
-                  }
-                >
-                  Test tone · 3s
-                </button>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-      <p>
-        Slide for volume. Turn the colored knob for pan and the black knob for
-        the low-pass filter.
-      </p>
+      ))}
       {error && <p role="alert">{error}</p>}
-      <footer>
+      <div className="legend">
+        <span>Master FX</span>
         <button
           onClick={() => {
-            audio.stop();
-            sync();
+            audio.fx.forEach((v, i) => audio.effect(i, 0));
+            update();
           }}
         >
-          Pause all
+          Reset FX
         </button>
-        <button onClick={close}>Back to mixer →</button>
-      </footer>
-    </dialog>
+      </div>
+      {["Echo", "Room", "Drive"].map((label, i) => (
+        <label key={label} className="send">
+          {label}
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value={Math.round(audio.fx[i] * 100)}
+            aria-label={label}
+            onChange={(e) => {
+              audio.effect(i, Number(e.target.value) / 100);
+              update();
+            }}
+          />
+          <output>{Math.round(audio.fx[i] * 100)}%</output>
+        </label>
+      ))}
+      <p>
+        Colored knobs pan. Dark knobs filter. Faders set volume. Your files loop
+        here and stay on this device.
+      </p>
+    </aside>
   );
 }
 
 function Mixer({ home }) {
   const root = useRef(null),
-    scene = useRef(null);
+    scene = useRef(null),
+    inputs = useRef([]),
+    trigger = useRef(null),
+    back = useRef(null);
   const [audio] = useState(() => new MixerAudio());
   const [ready, setReady] = useState(false);
   const [bank, select] = useState(-1);
   const [status, readout] = useState("");
-  const [panel, setPanel] = useState(false);
-  const [playing, showPlaying] = useState(false);
-  function wake() {
+  const [deck, setDeck] = useState(false);
+  const [rotate, turn] = useState(false);
+  const [error, setError] = useState("");
+  const [, redraw] = useState(0);
+  const opened = bank >= 0;
+  const playing = audio.status.some(Boolean) || !!audio.test;
+  function update() {
     scene.current?.wake();
-    showPlaying(audio.status.some(Boolean));
+    setError("");
+    redraw((n) => n + 1);
+  }
+  async function play(i) {
+    if (!audio.files[i]) {
+      inputs.current[i]?.click();
+      return;
+    }
+    try {
+      if (audio.status[i]) audio.pause(i);
+      else await audio.play(i);
+      update();
+    } catch {
+      setError("Try a different audio file, like an MP3 or WAV.");
+    }
+  }
+  function center() {
+    turn(false);
+    scene.current?.center();
+  }
+  function changeDeck() {
+    center();
+    update();
+    setDeck((v) => !v);
+  }
+  function close() {
+    select(-1);
+    requestAnimationFrame(() =>
+      trigger.current?.focus({ preventScroll: true }),
+    );
   }
   useEffect(() => {
     const player = mountScene(root.current, audio, {
-      onBank: select,
+      onBank: (i, performanceMode) => {
+        if (performanceMode) {
+          play(i);
+          return;
+        }
+        trigger.current = root.current.querySelectorAll(".key.pad")[i];
+        player.center();
+        select(i);
+      },
       onReady: setReady,
       onReadout: readout,
     });
     scene.current = player;
+    audio.onChange = update;
     return () => {
+      audio.onChange = null;
       player.dispose();
       audio.dispose();
     };
   }, [audio]);
   useEffect(() => {
-    scene.current?.setBank(bank);
-  }, [bank]);
+    const shell = root.current;
+    shell.closest(".frame").inert = opened;
+    scene.current.mode(deck, rotate, false);
+    if (!opened) return;
+    back.current?.focus({ preventScroll: true });
+    const timeout = setTimeout(
+      () => scene.current?.mode(deck, rotate, true),
+      650,
+    );
+    return () => clearTimeout(timeout);
+  }, [deck, rotate, opened]);
   useEffect(() => {
-    function escape(e) {
-      if (e.key === "Escape" && !panel) {
-        if (bank >= 0) select(-1);
-        else if (!ready) scene.current.replay();
+    function key(e) {
+      if (e.key === "Escape") {
+        if (opened) close();
+        else if (deck) changeDeck();
+        else if (rotate) center();
+        else if (!ready) scene.current.skip();
         else home();
       }
+      if (
+        e.key?.toLowerCase() === "r" &&
+        !e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !opened
+      )
+        center();
     }
-    document.addEventListener("keydown", escape);
-    return () => document.removeEventListener("keydown", escape);
-  }, [panel, bank, ready, home]);
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  });
+  const Current = [Work, Projects, Interests][bank];
+  const pause = playing && (
+    <button
+      className="pause"
+      onClick={() => {
+        audio.stop();
+        update();
+      }}
+      aria-label="Pause all audio"
+    >
+      Ⅱ<span> Pause all</span>
+    </button>
+  );
   return (
     <div
       className={
-        "player graphite live " +
-        (ready ? "selecting " : "") +
-        (bank >= 0 ? "reading" : "")
+        "studio " +
+        (opened ? "inside " : "") +
+        (deck ? "performing " : "") +
+        (ready ? "ready " : "") +
+        (rotate ? "turning" : "")
       }
-      ref={root}
     >
       <div className="ground" />
-      <section className="space" aria-label="Four channel mixer">
-        <div className="stage" />
-        <div className="top">
+      <div className="frame" aria-hidden={opened}>
+        <header className="top">
           <button
             className="home"
             aria-label="Back to introduction"
@@ -337,60 +284,99 @@ function Mixer({ home }) {
               <b />
               <b />
               <b />
-            </i>{" "}
+            </i>
             Gustavo Chavez
           </button>
-          <div className="menu">
-            {ready && playing && (
-              <button
-                onClick={() => {
-                  audio.stop();
-                  wake();
-                }}
-              >
-                Pause all
-              </button>
-            )}
-            {ready && (
+          <div>
+            {pause}
+            {ready ? (
               <button
                 className="sound"
-                aria-haspopup="dialog"
-                onClick={() => setPanel(true)}
+                aria-pressed={deck}
+                onClick={changeDeck}
               >
-                <i className={playing ? "on" : ""} />
-                Sound
+                {deck ? "← Portfolio" : "Mix + FX"}
+                {!deck && <span aria-hidden="true">↗</span>}
+              </button>
+            ) : (
+              <button className="skip" onClick={() => scene.current?.skip()}>
+                Skip intro
               </button>
             )}
-            <button
-              className="again"
-              onClick={() => {
-                select(-1);
-                scene.current.replay();
-              }}
-            >
-              {ready ? "↺  Replay" : "Skip intro"}
-            </button>
           </div>
+        </header>
+        <div className="desk">
+          <div
+            className="instrument"
+            ref={root}
+            aria-label="Four-channel mixer"
+            role="group"
+          >
+            <div className="stage" />
+            <div
+              role="group"
+              className="channels"
+              aria-label="Pads and audio controls"
+              hidden={!ready}
+            />
+          </div>
+          {deck && (
+            <Performance
+              audio={audio}
+              update={update}
+              play={play}
+              inputs={inputs}
+            />
+          )}
         </div>
-        <div
-          role="group"
-          className="channels"
-          aria-label="Portfolio pads and audio controls"
-          hidden={!ready}
-        />
-        {bank >= 0 && <Story key={bank} bank={bank} close={() => select(-1)} />}
         {ready && (
-          <div className={"instruction " + (status ? "meter" : "")}>
-            {status ||
-              (bank < 0
-                ? "Press a labeled pad to explore. Drag the case to rotate."
-                : "Use the arrows to read or choose another pad.")}
-          </div>
+          <footer className="foot">
+            {!deck && (
+              <button
+                className="rotate"
+                aria-pressed={rotate}
+                onClick={() => turn((v) => !v)}
+              >
+                {rotate ? "✓ Done" : "↻ Rotate"}
+              </button>
+            )}
+            <div className={status ? "readout" : ""}>
+              {status ||
+                error ||
+                (deck
+                  ? "Play a channel with its numbered pad."
+                  : rotate
+                    ? "Drag anywhere on the mixer."
+                    : "Press a pad to explore. Drag the case to spin.")}
+            </div>
+            {!deck && (
+              <button
+                className="center"
+                onClick={center}
+                title="Re-center (R)"
+                aria-label="Re-center"
+              >
+                ◎ Re-center
+              </button>
+            )}
+          </footer>
         )}
-        {panel && (
-          <SoundPanel audio={audio} wake={wake} close={() => setPanel(false)} />
-        )}
-      </section>
+      </div>
+      {opened && (
+        <section className={"story view-" + bank} aria-label={headings[bank]}>
+          <header className="top">
+            <button className="back" ref={back} onClick={close}>
+              ← Mixer
+            </button>
+            <div>
+              {pause}
+              <span className="chapter-no">{two(bank + 1)} / 03</span>{" "}
+              <b>{headings[bank]}</b>
+            </div>
+          </header>
+          <Current />
+        </section>
+      )}
     </div>
   );
 }

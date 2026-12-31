@@ -3,7 +3,7 @@ import { graphite, nearWhite, smooth, clip, two, blend } from "./math.js";
 import { drawDisplay } from "./display.js";
 export function backup(c, w, h, dp, state, black, pose) {
   const accents = black ? graphite : nearWhite;
-  const { elapsed, bank, hot, levels, engage, beat, pressed } = state;
+  const { elapsed, hot, levels, engage, pressed } = state;
   const small = w <= 670,
     pi = Math.PI;
   const at = (start, dur) => smooth((elapsed - start) / dur);
@@ -23,6 +23,37 @@ export function backup(c, w, h, dp, state, black, pose) {
   const E = scale * (cs * v + sn * b * u),
     F = scale * (sn * v - cs * b * u),
     det = A * D - B * C;
+  // At grazing angles avoid the inverse of an almost edge-on face.
+  if (Math.abs(det) < scale * scale * 0.16) {
+    c.setTransform(dp, 0, 0, dp, 0, 0);
+    c.clearRect(0, 0, w, h);
+    const pts = [];
+    for (const x of [0, 440])
+      for (const y of [0, 472])
+        for (const z of [-44, 0]) pts.push(pose.project(x, y, z));
+    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    function hull(points) {
+      const line = [];
+      for (const p of points) {
+        while (line.length > 1) {
+          const [a, b] = line.slice(-2);
+          if ((b[0] - a[0]) * (p[1] - a[1]) > (p[0] - a[0]) * (b[1] - a[1]))
+            break;
+          line.pop();
+        }
+        line.push(p);
+      }
+      return line.slice(0, -1);
+    }
+    c.beginPath();
+    for (const [x, y] of [...hull(pts), ...hull(pts.reverse())]) c.lineTo(x, y);
+    c.closePath();
+    c.fillStyle = "#434650";
+    c.fill();
+    c.strokeStyle = "#777982";
+    c.stroke();
+    return pose.project;
+  }
   const zx = (D * E - C * F) / det,
     zy = (A * F - B * E) / det;
   const fx = 220,
@@ -139,7 +170,45 @@ export function backup(c, w, h, dp, state, black, pose) {
         "#e5e4de",
       );
   const mono = "Menlo,Consolas,monospace";
-  const base = 40 + 6 * (1 - finish) + beat * 3;
+  const base = 40 + 6 * (1 - finish);
+  if (det < 0) {
+    rect(0, 0, 440, 472, 24, metal);
+    layer(-base);
+    c.translate(440, 0);
+    c.scale(-1, 1);
+    rect(0, 0, 440, 472, 24, high);
+    rect(12, 12, 416, 448, 17, "#1c1e23");
+    for (const y of [65, 407])
+      for (const x of [47, 393]) dot(x, y, 17, "#101013");
+    for (const y of [80, 366])
+      for (let i = 0; i < 15; i++) rect(118 + i * 14, y, 5, 32, 2, "#0b0b0e");
+    rect(90, 158, 260, 156, 4, "#292a30");
+    textAt("GC–04", 112, 205, 38, 650, "#eee", "left");
+    textAt(
+      "Designed by Gustavo Chavez",
+      112,
+      260,
+      11,
+      500,
+      "#ddd",
+      "left",
+      mono,
+    );
+    textAt(
+      "Austin, Texas   /   Nº 0001",
+      112,
+      280,
+      11,
+      500,
+      "#bbb",
+      "left",
+      mono,
+    );
+    accents.forEach((color, i) => rect(277 + i * 13, 189, 9, 22, 1, color));
+    up();
+    c.setTransform(dp, 0, 0, dp, 0, 0);
+    return pose.project;
+  }
   layer(-base);
   cast(3, 3, 438, 470, 28, 32, "rgba(27,26,20,.30)");
   cast(4, 3, 434, 466, 26, 8, "rgba(19,16,14,.48)");
@@ -183,7 +252,7 @@ export function backup(c, w, h, dp, state, black, pose) {
     "Arial,sans-serif",
     81,
   );
-  textAt("WORK", 30, 64, 13, 650, black ? "#eeece8" : "#454744", "left", mono);
+  textAt("MIX", 30, 64, 13, 650, black ? "#eeece8" : "#454744", "left", mono);
   for (let i = 0; i < 6; i++) dot(80 + i * 5.3, 64, 1.6, "#777873");
   rect(123, 20, 222, 60, 8, "#fffff9");
   rect(123, 18.5, 222, 60, 8, "#747671");
@@ -330,7 +399,7 @@ export function backup(c, w, h, dp, state, black, pose) {
   }
   for (let i = 0; i < 4; i++) {
     const x = 64 + i * 104,
-      selected = bank === i,
+      selected = state.status?.[i] || (state.control && hot === i),
       level = levels[i],
       lit = engage[i];
     const turnOn = at(0.42 + i * 0.138, 0.65);
@@ -438,51 +507,37 @@ export function backup(c, w, h, dp, state, black, pose) {
     for (const p of [-8, -5, 5, 8])
       stroke(x - 20, v + p, x + 20, v + p, 1, "#15161780");
     up();
-    rect(x - 48, 388, 96, 65, 8, "#fafaf6");
-    rect(x - 48, 386, 96, 65, 8, "#777975");
-    rect(x - 47, 387, 94, 63, 7, "#2b2c29");
-    const keyZ = pressed === i ? 1 : 6 + lit * 1.8 + off * 9;
-    for (let k = 0; k <= keyZ; k += 1)
-      rect(
-        x - 45 + k * zx,
-        389 + k * zy,
-        90,
-        59,
-        6,
-        black || selected ? "#181a20" : "#b3b4af",
-      );
-    layer(keyZ);
-    rect(x - 45, 389, 90, 59, 6, black || selected ? "#5a5c5a" : "#fff");
+  }
+  const n = state.deck ? 4 : 3,
+    span = 414 / n;
+  for (let i = 0; i < n; i++) {
+    const x = 220 + (i - (n - 1) / 2) * span,
+      w = span - 13,
+      lit = state.control ? 0 : engage[i],
+      active = state.deck && state.status?.[i];
+    rect(x - w / 2 - 3, 386, w + 6, 65, 7, "#15161b");
+    const z = pressed === i ? 2 : 10 + lit * 2;
+    layer(z);
+    rect(x - w / 2, 389, w, 59, 6, black || active ? "#686a70" : "#999");
     rect(
-      x - 44.2,
+      x - w / 2 + 0.8,
       390,
-      88.4,
+      w - 1.6,
       57.6,
       5,
-      black || selected
-        ? gradient(x, 390, x, 448, "#353638", "#1d2021")
-        : gradient(x, 390, x, 448, "#fffef9", "#e6e5df"),
+      gradient(x, 390, x, 448, active ? "#505462" : "#373940", "#22242a"),
     );
-    if (!selected && lit > 0.02) {
-      c.save();
-      c.globalAlpha = lit * 0.18;
-      rect(x - 44, 390, 88, 57.5, 5, accents[i]);
-      c.restore();
-    }
-    rect(x - 10, 396, 20, 3.7, 1.7, accents[i]);
-    const title = headings[i].split(" ");
-    title.forEach((line, j) =>
-      textAt(
-        line,
-        x,
-        title.length === 1 ? 422 : 413 + j * 17,
-        16.9,
-        600,
-        black || selected ? "#fffdf7" : "#23252a",
-        "center",
-        "Helvetica Neue,Arial,sans-serif",
-        82,
-      ),
+    rect(x - 11, 396, 22, 3.7, 1.7, accents[i]);
+    textAt(
+      state.deck ? (active ? "Ⅱ  " : "▶  ") + two(i + 1) : headings[i],
+      x,
+      422,
+      n === 3 ? 18.7 : 16,
+      600,
+      "#fff",
+      "center",
+      '"Familjen Grotesk Variable",Arial,sans-serif',
+      w - 10,
     );
     up();
   }

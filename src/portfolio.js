@@ -5,99 +5,128 @@ export const intro = {
     "After hours, I DJ and follow Liverpool.",
   ],
 };
-export const headings = [
-  "Salesforce",
-  "Early Work",
-  "Side Projects",
-  "Personal Interests",
+export const headings = ["Work", "Side Projects", "Interests"];
+export const work = [
+  {
+    company: "Giant Spoon",
+    logo: "giant",
+    date: "Jun – Aug 2022",
+    role: "Data Analytics Intern",
+    title: "What changed this week?",
+    body: "I kept weekly dashboards running for three clients in BigQuery and Google Data Studio. I turned the trends into six presentations, my first practice in explaining what a change in the numbers actually meant.",
+  },
+  {
+    company: "Kyndryl",
+    logo: "kyndryl",
+    date: "May – Aug 2023",
+    role: "Data Science Intern",
+    title: "Learning across locations",
+    body: "I explored how a nonprofit could train models across multiple sites while keeping data at each location. I built two federated learning models, compared seven algorithms and walked a customer through the approach.",
+  },
+  {
+    company: "Salesforce",
+    logo: "salesforce",
+    date: "May – Aug 2024",
+    role: "Data Science Intern",
+    title: "From Salesforce to Sheets",
+    body: "I connected Salesforce metadata to Google Sheets and automated four workflows. People could keep using a familiar spreadsheet while spending half as much time entering data by hand.",
+  },
+  {
+    company: "GSD&M",
+    logo: "gsdm",
+    date: "Jan – Mar 2025",
+    role: "Analytics Assistant",
+    title: "Getting reports out faster",
+    body: "I built a Power BI dashboard and automated the pipeline behind it, improving reporting efficiency by 75%. I also compared three approaches to forecasting marketing performance.",
+  },
+  {
+    company: "Salesforce",
+    logo: "salesforce",
+    date: "Jun 2025 – Present",
+    role: "Data Analytics Associate · Enterprise Data Governance",
+    featured: true,
+    topics: [
+      {
+        label: "Data products",
+        title: "Data as a product",
+        body: "A table can be up to date and still give AI the wrong answer. I lead data product governance at Salesforce. I built a framework to check ownership, documentation, quality and platform maturity, with a separate check for AI use.",
+      },
+      {
+        label: "Semantic evaluation",
+        title: "Who counts as active?",
+        body: "An AI answer can add up perfectly and still count the wrong people. I worked with engineers to test answers against business definitions. Try changing “active” for these 100 fictional accounts.",
+        sample: true,
+      },
+      {
+        label: "Conversational analytics",
+        title: "What went into that answer?",
+        body: "When someone asks a question in plain English, the definition a model chooses can change the result. I worked on ways to score those choices so people can judge the answers they get.",
+      },
+    ],
+  },
 ];
-export const stories = [
-  [
-    [
-      "The question",
-      "Data as a Product",
-      "I lead data product governance at Salesforce. A table can be up to date and still give AI the wrong answer. How do we decide what’s ready?",
+export const projects = [
+  {
+    label: "Kin",
+    type: "Garmin watch face",
+    name: "Kin for Garmin",
+    notes: [
+      "I wanted a personal photo on my watch and the time at a glance. I had 390 pixels across to fit both, plus the weather and my daily stats.",
+      "I gave the clock the most space. In low power, the photo and stats disappear. The dim clock and date shift slightly each minute to protect the display.",
+      "I tested both modes in the Forerunner 165 Music simulator and fixed clipped text, then checked the minute-by-minute updates.",
     ],
-    [
-      "Readiness",
-      "Defining “ready”",
-      "I designed a framework to check ownership, documentation, quality and platform maturity. Then I added a separate check for AI use.",
+  },
+  {
+    label: "Coffee",
+    type: "Demand forecasting",
+    name: "The morning rush",
+    notes: [
+      "How much demand should a coffee shop plan for? I explored the sales patterns of three shops in New York City.",
+      "I built time-based features in R and looked at the differences between the shops before fitting forecasts.",
+      "I used the fable package to make forecasts with exponential smoothing and ARIMA models.",
     ],
-    [
-      "Meaning",
-      "Who counts as active?",
-      "In this example, 100 people have accounts. Change the definition of “active” and watch the answer change.",
+  },
+  {
+    label: "Media",
+    type: "Marketing mix",
+    name: "Where would $10M go?",
+    notes: [
+      "I simulated a $10 million marketing budget and asked how to split it across campaigns.",
+      "I explored historical performance and modeled the relationship between spending and revenue with Python and scikit-learn.",
+      "I used Gurobi to turn those predictions into a proposed budget allocation for future campaigns.",
     ],
-    [
-      "Answers",
-      "Semantic evaluation",
-      "For conversational analytics, I worked with engineers to score AI answers against business definitions. Did the model count the right people?",
+  },
+  {
+    label: "GC–04",
+    type: "Interactive portfolio",
+    name: "This mixer",
+    notes: [
+      "I wanted you to learn how I think by playing with something I built. A DJ mixer felt like the right place to start.",
+      "I separated the three portfolio pads from the four audio channels. The knobs and faders control sound, and each pad opens a different instrument.",
+      "Three.js draws the case and controls. Web Audio handles the sound. If your browser can’t run the 3D view, a canvas version takes over.",
     ],
-  ],
-  [
-    [
-      "Reporting",
-      "Giant Spoon",
-      "My first analytics internship taught me to tell a story with data. I maintained dashboards for three clients and turned the data into six presentations.",
-    ],
-    [
-      "Modeling",
-      "Kyndryl",
-      "I explored how a nonprofit could train models across different sites. I built two federated learning models and tested seven algorithms.",
-    ],
-    [
-      "Automation",
-      "Salesforce internship",
-      "I connected Salesforce to Google Sheets and automated four metadata workflows, cutting manual data entry in half.",
-    ],
-    [
-      "Impact",
-      "GSD&M",
-      "I automated a reporting pipeline and built a Power BI dashboard that improved reporting efficiency by 75%.",
-    ],
-  ],
-  [
-    [
-      "Brief",
-      "Kin for Garmin",
-      "I wanted a personal photo on my watch without losing the time or daily stats. Everything had to fit in a 390-pixel circle.",
-    ],
-    [
-      "Hierarchy",
-      "One glance",
-      "I made the time the largest element on the dial and used smaller type for weather and daily stats. That left room for the photo.",
-    ],
-    [
-      "Power",
-      "A quieter display",
-      "In low power, the photo and stats fade away. A dim clock and date shift slightly each minute to protect the display.",
-    ],
-    [
-      "Testing",
-      "Testing the dial",
-      "I tested both views in the Forerunner 165 Music simulator, fixed clipped text and checked how the face updated each minute.",
-    ],
-  ],
-  [
-    [
-      "DJing",
-      "Behind the decks",
-      "I love DJing. I borrowed the feel of a four-channel mixer for this site and gave each part of my life a channel.",
-    ],
-    [
-      "On repeat",
-      "Max Styler & Odd Mob",
-      "Two artists I keep coming back to when I’m digging for music.",
-    ],
-    [
-      "Soccer",
-      "Liverpool FC",
-      "Soccer is one of my favorite things outside work. Liverpool is my club.",
-    ],
-    [
-      "Football",
-      "Texas football",
-      "I went to the University of Texas at Austin. These days I’m back in the stands as a Longhorns season ticket holder.",
-    ],
-  ],
+    url: "https://github.com/gustavokchavez/gustavo-portfolio",
+  },
+];
+export const interests = [
+  {
+    title: "Behind the decks",
+    label: "DJing",
+    body: "I love DJing and electronic music. The part I kept coming back to while building this site was the feel of a mixer. Try a track of your own in Mix + FX.",
+  },
+  {
+    title: "Max Styler & Odd Mob",
+    label: "On repeat",
+    body: "Two artists I keep coming back to when I’m digging for music.",
+  },
+  {
+    title: "Liverpool FC",
+    label: "Soccer",
+    body: "Soccer is one of my favorite things outside work. Liverpool is my club.",
+  },
+  {
+    title: "Texas football",
+    label: "Game day",
+    body: "I went to the University of Texas at Austin. I’m still in the stands on Saturdays as a Longhorns season ticket holder.",
+  },
 ];

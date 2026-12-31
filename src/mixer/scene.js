@@ -1,12 +1,12 @@
-import { graphite, clip, blend, dimensions } from "./math.js";
+import { clip, blend, dimensions, nearestTurn, two } from "./math.js";
 import { headings } from "../portfolio.js";
 import { valueText } from "./audio.js";
 import { names } from "./display.js";
 
 export const controls = [
-  { kind: "pan", start: 74, end: 156, z: 37 },
-  { kind: "tone", start: 156, end: 228, z: 25 },
-  { kind: "levels", start: 228, end: 381, z: 13 },
+  { kind: "pan", start: 89, end: 166, z: 37 },
+  { kind: "tone", start: 175, end: 226, z: 25 },
+  { kind: "levels", start: 231, end: 380, z: 13 },
   { kind: "pad", start: 381, end: 459, z: 15 },
 ];
 
@@ -38,22 +38,21 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
     visible = true,
     drag = null,
     orbit = null,
-    px = 0,
-    py = 0,
+    resetting = false,
+    paused = false,
+    rotateOnly = false,
     dirty = true,
     resetFocus;
   const buttons = [],
     cleanups = [];
   const scene = {
     elapsed: 0,
-    bank: -1,
-    mix: 0,
-    px: 0,
-    py: 0,
+    deck: false,
+    status: audio.status,
     hot: -1,
     levels: [0, 0, 0, 0],
     engage: [0, 0, 0, 0],
-    beat: 0,
+
     pressed: -1,
     reduce: reduced.matches,
     spin: 0,
@@ -105,8 +104,16 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
   function resize() {
     const box = root.getBoundingClientRect();
     if (!box.width || !box.height) return;
-    width = box.width;
-    height = box.height;
+    width = root.clientWidth || box.width;
+    height = root.clientHeight || box.height;
+    // Anchor the transition on the display even when the mixer is width-limited.
+    const [x, y] = dimensions(width, height, { elapsed: 2 }).project(
+      234,
+      50,
+      5,
+    );
+    root.style.setProperty("--screen-x", x + "px");
+    root.style.setProperty("--screen-y", y + "px");
     ratio = Math.min(window.devicePixelRatio || 1, 2, 1800 / width);
     if (ctx) {
       canvas.width = Math.round(width * ratio);
@@ -117,6 +124,7 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
   function wake() {
     dirty = true;
     if (
+      !paused &&
       !frame &&
       visible &&
       mounted &&
@@ -126,12 +134,23 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
       frame = requestAnimationFrame(draw);
   }
   function align() {
-    for (const { el, start, end, z, i } of buttons) {
-      const x = 12 + 104 * i;
+    if (surface.hidden) return;
+    for (const { el, start, end, z, i, kind } of buttons) {
+      const pad = kind === "pad",
+        count = scene.deck ? 4 : 3;
+      if (pad && i >= count) continue;
+      const w = pad
+        ? 414 / count
+        : kind === "levels"
+          ? 78
+          : kind === "pan"
+            ? 77
+            : 65;
+      const x = pad ? 13 + w * i : 64 + 104 * i - w / 2;
       const corners = [
         [x, start],
-        [x + 104, start],
-        [x + 104, end],
+        [x + w, start],
+        [x + w, end],
         [x, end],
       ].map(([u, v]) => project(u, v, z));
       const xx = corners.map((pt) => pt[0]),
@@ -154,7 +173,7 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
   }
   function draw(time) {
     frame = 0;
-    if (!mounted || !visible || !width || !height) return;
+    if (paused || !mounted || !visible || !width || !height) return;
     if (start === null) start = time;
     const s = scene,
       dt = clip((time - prior) * 0.001, 0.001, 0.08);
@@ -164,15 +183,9 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
     s.playing = audio.status.some(Boolean) || !!audio.test;
     const moving =
       dirty ||
-      s.elapsed < 2.4 ||
-      drag ||
-      orbit ||
-      s.beat > 0.001 ||
-      Math.abs(s.spin) + Math.abs(s.lift) > 0.002 ||
-      s.px !== px ||
-      s.py !== py ||
-      s.mix !== Number(s.bank >= 0) ||
-      s.engage.some((v, i) => v !== Number(i === s.hot || i === s.bank)) ||
+      s.elapsed < 1.7 ||
+      resetting ||
+      s.engage.some((v, i) => v !== Number(i === s.hot)) ||
       s.levels.some((v, i) => v !== audio.values.levels[i]);
     if (!moving && dt < 0.033) {
       wakeIdle();
@@ -181,26 +194,18 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
     dirty = false;
     prior = time;
     s.elapsed = s.reduce ? 4 : (time - start) / 1000;
-    if (!ready && s.elapsed >= 1.76) {
+    if (!ready && s.elapsed >= 1.2) {
       ready = true;
-      surface.hidden = false;
       onReady(true);
     }
-    if (!orbit) {
-      s.spin = approach(s.spin, 0, 0.24);
-      s.lift = approach(s.lift, 0, 0.24);
+    if (resetting) {
+      s.spin = approach(s.spin, 0, 0.095);
+      s.lift = approach(s.lift, 0, 0.095);
+      if (s.spin === 0 && s.lift === 0) resetting = false;
     }
-    s.px = approach(s.px, px, 0.17);
-    s.py = approach(s.py, py, 0.17);
-    s.mix = approach(s.mix, Number(s.bank !== -1), 0.17);
-    s.beat = approach(s.beat, 0, 0.15);
     for (let i = 0; i < 4; i++) {
-      const k = clip((s.elapsed - 0.43 - 0.105 * i) / 0.88);
-      s.engage[i] = approach(
-        s.engage[i],
-        Number(i === s.bank || i === s.hot),
-        0.085,
-      );
+      const k = clip((s.elapsed - 0.21 - 0.066 * i) / 0.72);
+      s.engage[i] = approach(s.engage[i], Number(i === s.hot), 0.085);
       const target = audio.values.levels[i];
       s.levels[i] = ready
         ? approach(s.levels[i], target, 0.026)
@@ -212,11 +217,14 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
     if (engine) engine.draw(pose, s, ratio);
     else if (fallback)
       project = fallback(ctx, width, height, ratio, s, true, pose);
+    // Avoid invisible hit areas when the panel turns away.
+    surface.hidden =
+      !ready || pose.front < 0.48 || rotateOnly || !!orbit || resetting;
     if (ready && moving) align();
     if (moving || s.playing || s.meters.some((v) => v > 0.003)) wakeIdle();
   }
   function wakeIdle() {
-    if (visible && !document.hidden && !frame)
+    if (!paused && visible && !document.hidden && !frame)
       frame = requestAnimationFrame(draw);
   }
   function feedback(kind, i) {
@@ -225,7 +233,7 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
     scene.control = kind === "pad" ? null : kind;
     onReadout(
       scene.control
-        ? twoDigit(i) +
+        ? two(i + 1) +
             " · " +
             names[kind] +
             "  " +
@@ -233,9 +241,6 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
         : "",
     );
     wake();
-  }
-  function twoDigit(i) {
-    return "0" + (i + 1);
   }
   function release() {
     if (drag) return;
@@ -256,10 +261,15 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
       pad = kind === "pad";
     const el = document.createElement(pad ? "button" : "input");
     el.className = "key " + kind;
-    el.setAttribute("aria-label", headings[i] + (pad ? "" : " " + names[kind]));
+    el.setAttribute(
+      "aria-label",
+      pad
+        ? headings[i] || "Channel 4"
+        : "Channel " + (i + 1) + " " + names[kind],
+    );
     if (pad) {
       el.type = "button";
-      listen(el, "click", () => onBank(i));
+      listen(el, "click", () => onBank(i, scene.deck));
       listen(el, "pointerdown", (e) => {
         scene.pressed = i;
         el.setPointerCapture(e.pointerId);
@@ -289,9 +299,10 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
         const x = 64 + i * 104,
           low = project(x, 365, 15),
           high = project(x, 244, 15);
-        const scale = Math.max(38, low[1] - high[1]);
+        const scale = Math.max(38, Math.abs(low[1] - high[1]));
         const initial = audio.values[kind][i];
         drag = {
+          direction: Math.sign(low[1] - high[1]) || 1,
           kind,
           x: e.clientX,
           y: e.clientY,
@@ -303,7 +314,13 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
       });
       listen(el, "pointermove", (e) => {
         if (!drag || drag.pointer !== e.pointerId) return;
-        set(settingFromDrag(drag, e.clientX - drag.x, e.clientY - drag.y));
+        set(
+          settingFromDrag(
+            drag,
+            e.clientX - drag.x,
+            (e.clientY - drag.y) * drag.direction,
+          ),
+        );
       });
       listen(el, "lostpointercapture", () => {
         drag = null;
@@ -326,50 +343,68 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
         controls.find((c) => c.kind === kind),
       );
   }
+
+  function mode(deck, free, hidden) {
+    scene.deck = deck;
+    rotateOnly = free;
+    paused = hidden;
+    if (hidden) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
+    for (const { el, i, kind } of buttons)
+      if (kind === "pad") {
+        el.hidden = !deck && i >= headings.length;
+        el.setAttribute(
+          "aria-label",
+          deck ? "Play or pause channel " + (i + 1) : headings[i] || "",
+        );
+      }
+    clearTimeout(resetFocus);
+    scene.hot = -1;
+    scene.control = null;
+    onReadout("");
+    wake();
+  }
+  function center() {
+    orbit = null;
+    resetting = true;
+    scene.spin = nearestTurn(scene.spin);
+    scene.lift = nearestTurn(scene.lift);
+    wake();
+  }
   listen(canvasHost, "pointerdown", (e) => {
-    if (!ready || e.button !== 0 || scene.bank >= 0) return;
+    if (!ready || e.button !== 0 || orbit || drag || scene.deck) return;
+    resetting = false;
     orbit = {
+      id: e.pointerId,
       x: e.clientX,
       y: e.clientY,
-      id: e.pointerId,
       spin: scene.spin,
       lift: scene.lift,
     };
     canvasHost.setPointerCapture(e.pointerId);
     wake();
   });
-  listen(canvasHost, "lostpointercapture", () => {
-    orbit = null;
+  // Direct manipulation. Holding or releasing at any angle keeps that angle.
+  listen(canvasHost, "pointermove", (e) => {
+    if (!orbit || orbit.id !== e.pointerId) return;
+    const travel = Math.min(width * 0.74, height * 0.68, 435);
+    scene.spin = orbit.spin + ((e.clientX - orbit.x) * Math.PI) / travel;
+    scene.lift = orbit.lift + ((orbit.y - e.clientY) * Math.PI) / travel;
     wake();
   });
-  listen(root, "pointermove", (e) => {
-    if (orbit && e.pointerId === orbit.id) {
-      scene.spin = clip(
-        orbit.spin + (e.clientX - orbit.x) / Math.min(width * 0.39, 273),
-        -1,
-        1,
-      );
-      scene.lift = clip(
-        orbit.lift + (orbit.y - e.clientY) / Math.min(height * 0.33, 220),
-        -1,
-        1,
-      );
-    } else if (!drag && !scene.reduce && e.pointerType !== "touch") {
-      const box = root.getBoundingClientRect();
-      px = clip((2 * (e.clientX - box.left)) / width - 1, -1, 1);
-      py = clip((2 * (e.clientY - box.top)) / height - 1, -1, 1);
+  function endOrbit(e) {
+    if (orbit?.id === e.pointerId) {
+      orbit = null;
+      wake();
     }
-    wake();
-  });
-  listen(root, "pointerleave", () => {
-    px = 0;
-    py = 0;
-    wake();
-  });
+  }
+  for (const event of ["lostpointercapture", "pointercancel", "pointerup"])
+    listen(canvasHost, event, endOrbit);
   listen(reduced, "change", () => {
     scene.reduce = reduced.matches;
-    px = 0;
-    py = 0;
+
     wake();
   });
   listen(document, "visibilitychange", wake);
@@ -387,23 +422,13 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
   prepare();
   return {
     wake,
-    setBank(i) {
-      scene.bank = i;
-      scene.beat = 0.7;
-      for (const b of buttons)
-        if (b.kind === "pad")
-          b.el.setAttribute("aria-pressed", String(i === b.i));
+    mode,
+    center,
+    skip() {
+      start = performance.now() - 4000;
       wake();
     },
-    replay() {
-      if (ready) {
-        start = null;
-        ready = false;
-        surface.hidden = true;
-        onReady(false);
-      } else start = performance.now() - 4000;
-      wake();
-    },
+
     dispose() {
       mounted = false;
       clearTimeout(resetFocus);

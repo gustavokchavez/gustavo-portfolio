@@ -8,49 +8,20 @@ export const two = (x) => String(x).padStart(2, "0");
 
 export const graphite = ["#4e86fa", "#ff6939", "#50c9a4", "#f0c24b"];
 export const nearWhite = ["#3160ee", "#f05b2c", "#35ac90", "#e1af21"];
+
+// Orientations are continuous while dragging. Wrap only to choose the shortest way home.
+export const nearestTurn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export function dimensions(w, h, s) {
-  const small = w <= 680,
-    ease = (t) => {
-      t = clip(t);
-      return t * t * (3 - 2 * t);
-    };
-  const m = s.mix,
-    reveal = ease(s.elapsed / 1.72),
-    settle = ease((s.elapsed - 0.44) / 1.5);
-  const resting = small
-    ? Math.min((w * 0.882) / 506, (h - 170) / 535)
-    : Math.min((w * 0.78) / 545, (h * 0.751) / 528);
-  const reading = small
-    ? Math.min((w * 0.94) / 510, (h - 376) / 516)
-    : Math.min((w * 0.525) / 520, (h * 0.76) / 500);
+  const reveal = smooth(s.elapsed / 1.2);
+  const pitch = 0.115 + (s.lift || 0) + 0.075 * (1 - reveal);
+  const yaw = (s.spin || 0) - 0.065 * (1 - reveal);
+  const roll = 0;
+  const distance = 1700;
+  const front = Math.cos(yaw) * Math.cos(pitch);
   const zoom =
-    blend(resting, reading, m) *
-    (1 + (1 - reveal) * 0.54 + s.beat * 0.028) *
-    (1 - 0.095 * Math.abs(s.spin || 0) - 0.09 * Math.abs(s.lift || 0));
-  const cx = w * (0.5 + (small ? 0 : 0.209 * m)),
-    cy =
-      blend(h * 0.5, small ? (h + 284) * 0.5 : h * 0.49, m) +
-      h * 0.45 * (1 - reveal);
-  const smallGain = small ? 0.66 : 1;
-  const pitch =
-    1.35 * (1 - reveal) +
-    reveal *
-      (0.54 +
-        smallGain * s.py * 0.14 -
-        0.24 * m +
-        0.055 * s.beat +
-        (s.lift || 0) * 0.41);
-  const yaw = blend(
-    0.75,
-    (-0.25 + s.px * 0.205) * (1 - 0.44 * m) * smallGain + (s.spin || 0) * 0.79,
-    reveal,
-  );
-  const roll = blend(
-    0.29,
-    (-0.082 + s.px * 0.056 + 0.126 * m) * smallGain,
-    settle,
-  );
-  const distance = blend(911, 1230, settle);
+    Math.min((w * 0.92) / 440, (h * 0.965) / 472) * (1 - 0.096 * (1 - reveal));
+  const cx = w / 2,
+    cy = h * (0.494 + 0.082 * (1 - reveal));
   const C = Math.cos(roll),
     S = Math.sin(roll),
     cyaw = Math.cos(yaw),
@@ -65,5 +36,5 @@ export function dimensions(w, h, s) {
     const scale = (zoom * distance) / (distance - q);
     return [cx + (u * C + v * S) * scale, cy + (u * S - v * C) * scale];
   };
-  return { w, h, cx, cy, zoom, distance, roll, pitch, yaw, project };
+  return { w, h, cx, cy, zoom, distance, roll, pitch, yaw, front, project };
 }

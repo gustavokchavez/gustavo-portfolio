@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { setTimeout as wait } from "node:timers/promises";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { build } from "vite";
-import { headings, stories } from "../src/portfolio.js";
+import { headings, work, projects, interests } from "../src/portfolio.js";
 
 // Render the app in a simulated DOM without a GPU. Drawing commands are
 // stubbed here, but the app, fallback geometry and event listeners run.
-test("pads navigate the stories independently of volume, filter and pan", async (t) => {
+test("explore sections, flip, re-center and run the audio desk", async (t) => {
   const result = await build({
     logLevel: "error",
     build: {
@@ -73,64 +73,106 @@ test("pads navigate the stories independently of volume, filter and pan", async 
   assert.match(one(".phrase").textContent, /Gustavo/);
   one(".enter").click();
   await until(() => one(".sound"));
-  assert.equal(one(".player").dataset.renderer, "canvas");
-  assert.equal(all(".key[type=range]").length, 12);
+
+  const pointer = (el, type, x, y) =>
+    el.dispatchEvent(
+      Object.assign(new w.Event(type, { bubbles: true, cancelable: true }), {
+        pointerId: 1,
+        isPrimary: true,
+        clientX: x,
+        clientY: y,
+        button: 0,
+      }),
+    );
+  const key = (k) =>
+    doc.dispatchEvent(
+      new w.KeyboardEvent("keydown", { key: k, bubbles: true }),
+    );
+  const click = (sel) => one(sel).click();
+  const pads = () => all(".key.pad:not([hidden])");
+  await until(
+    () =>
+      one(".instrument").dataset.renderer === "canvas" &&
+      !one(".channels").hidden,
+  );
   assert.deepEqual(
-    all(".key.pad").map((el) => el.getAttribute("aria-label")),
+    pads().map((el) => el.getAttribute("aria-label")),
     headings,
   );
-  for (const [i, name] of headings.entries()) {
-    const pad = all(".key.pad")[i];
-    assert.match(pad.style.clipPath, /polygon/);
-    pad.click();
-    await until(() => one(".chapter")?.textContent === stories[i][0][1]);
-    one(".next").click();
-    await until(() => one(".chapter").textContent === stories[i][1][1]);
-    const f = all(".key.levels")[i];
-    f.value = 0;
-    f.dispatchEvent(new w.Event("input", { bubbles: true }));
-    assert.equal(f.getAttribute("aria-valuetext"), "Mute");
-    const pointer = (type, y) =>
-      f.dispatchEvent(
-        Object.assign(new w.Event(type, { bubbles: true, cancelable: true }), {
-          pointerId: 1,
-          isPrimary: true,
-          clientX: 80,
-          clientY: y,
-          button: 0,
-        }),
-      );
-    pointer("pointerdown", 200);
-    pointer("pointermove", 0);
-    pointer("lostpointercapture", 0);
-    assert.equal(f.getAttribute("aria-valuetext"), "0.0 dB");
-    for (const control of ["pan", "tone"]) {
-      const knob = all(".key." + control)[i];
-      knob.value = 230;
-      knob.dispatchEvent(new w.Event("input", { bubbles: true }));
-    }
-    await wait(25);
-    assert.equal(one(".chapter").textContent, stories[i][1][1]);
-    assert.equal(pad.getAttribute("aria-pressed"), "true");
-    assert.match(one(".eyebrow").textContent, new RegExp(name));
-    one(".next").click();
-    await until(() => one(".chapter").textContent === stories[i][2][1]);
-    if (i === 0) {
-      assert.equal(one("output").textContent, "64 / 100");
-      all(".sample button")[1].click();
-      await until(() => one("output").textContent === "39 / 100");
-    }
-    one(".next").click();
-    await until(() => one(".chapter").textContent === stories[i][3][1]);
-    one(".all").click();
-    await until(() => !one("article"));
+  const stage = one(".stage");
+  pointer(stage, "pointerdown", 50, 80);
+  pointer(stage, "pointermove", 339, 80);
+  pointer(stage, "pointerup", 339, 80);
+  await until(() => one(".channels").hidden);
+  await wait(100);
+  assert.equal(one(".channels").hidden, true);
+  click(".center");
+  await until(() => !one(".channels").hidden);
+  click(".rotate");
+  await until(() => one(".channels").hidden);
+  click(".center");
+  await until(() => !one(".channels").hidden);
+  const f = one(".key.levels");
+  pointer(f, "pointerdown", 120, 220);
+  pointer(f, "pointermove", 120, 540);
+  pointer(f, "lostpointercapture", 120, 540);
+  assert.equal(f.getAttribute("aria-valuetext"), "Mute");
+  assert.equal(one(".story"), null);
+  pads()[0].click();
+  await until(() => one(".identity h1")?.textContent === "Salesforce");
+  assert.equal(all(".cue").length, 5);
+  assert.equal(one(".cue[aria-pressed=true]").classList.contains("long"), true);
+  all(".topics button")[1].click();
+  await until(() => one("output")?.textContent === "64 / 100");
+  all(".example button")[1].click();
+  await until(() => one("output")?.textContent === "39 / 100");
+  for (const [i, item] of work.entries()) {
+    all(".cue")[i].click();
+    await until(() => one(".identity p").textContent === item.role);
   }
-  one(".sound").click();
-  await until(() => one("dialog")?.open);
-  assert.equal(all("input[type=file]").length, 4);
-  one("dialog header button").click();
-  await until(() => !one("dialog"));
-  one(".home").click();
+  key("ArrowLeft");
+  await until(() => one(".identity h1").textContent === "GSD&M");
+  click(".back");
+  await until(() => !one(".story") && !one(".channels").hidden);
+  pads()[1].click();
+  await until(() => one(".rack"));
+  for (const [i, p] of projects.entries()) {
+    all(".pads button")[i].click();
+    await until(() => one("h1").textContent === p.name);
+    all(".banks button")[2].click();
+    await until(() => one("article p").textContent === p.notes[2]);
+  }
+  key("Escape");
+  await until(() => !one(".story"));
+  pads()[2].click();
+  await until(() => one(".platter"));
+  const wheel = one(".platter");
+  pointer(wheel, "pointerdown", 335, 422);
+  pointer(wheel, "pointermove", 195, 562);
+  pointer(wheel, "pointerup", 195, 562);
+  await until(() => one("h1").textContent === interests[1].title);
+  pointer(wheel, "pointerdown", 195, 562);
+  pointer(wheel, "pointermove", 335, 422);
+  pointer(wheel, "pointerup", 335, 422);
+  await until(() => one("h1").textContent === interests[0].title);
+  click(".back");
+  await until(() => !one(".story"));
+  click(".sound");
+  await until(() => pads().length === 4);
+  assert.equal(all(".strip input[type=file]").length, 4);
+  assert.equal(one(".key.levels").getAttribute("aria-valuetext"), "Mute");
+  const input = one(".send input");
+  Object.getOwnPropertyDescriptor(
+    w.HTMLInputElement.prototype,
+    "value",
+  ).set.call(input, "38");
+  input.dispatchEvent(new w.Event("input", { bubbles: true }));
+  await until(() => one(".send output").textContent === "38%");
+  click(".legend button");
+  await until(() => one(".send output").textContent === "0%");
+  click(".sound");
+  await until(() => pads().length === 3);
+  click(".home");
   await until(() => one(".enter"));
   assert.deepEqual(errors, []);
 });
