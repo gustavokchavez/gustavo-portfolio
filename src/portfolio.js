@@ -1,8 +1,8 @@
 export const intro = {
   heading: "Hi, I’m Gustavo",
   lines: [
-    "I build data products and AI tools at Salesforce.",
-    "After hours, I DJ and follow Liverpool.",
+    "I lead data product governance at Salesforce.",
+    "I also DJ, so I built a mixer you can play.",
   ],
 };
 export const headings = ["Work", "Side Projects", "Interests"];
@@ -12,23 +12,23 @@ export const work = [
     logo: "giant",
     date: "Jun – Aug 2022",
     role: "Data Analytics Intern",
-    title: "What changed this week?",
-    body: "I kept weekly dashboards running for three clients in BigQuery and Google Data Studio. I turned the trends into six presentations, my first practice in explaining what a change in the numbers actually meant.",
+    title: "Weekly campaign reporting",
+    body: "I maintained weekly dashboards for three clients in BigQuery and Google Data Studio. I cleaned the data and turned the findings into six client presentations.",
   },
   {
     company: "Kyndryl",
     logo: "kyndryl",
     date: "May – Aug 2023",
     role: "Data Science Intern",
-    title: "Learning across locations",
-    body: "I explored how a nonprofit could train models across multiple sites while keeping data at each location. I built two federated learning models, compared seven algorithms and walked a customer through the approach.",
+    title: "Federated learning",
+    body: "I built two federated learning models for a medical nonprofit and compared seven algorithms. Federated learning lets each site train a shared model while keeping its own data local.",
   },
   {
     company: "Salesforce",
     logo: "salesforce",
     date: "May – Aug 2024",
     role: "Data Science Intern",
-    title: "From Salesforce to Sheets",
+    title: "Automating metadata updates",
     body: "I connected Salesforce metadata to Google Sheets and automated four workflows. People could keep using a familiar spreadsheet while spending half as much time entering data by hand.",
   },
   {
@@ -36,7 +36,7 @@ export const work = [
     logo: "gsdm",
     date: "Jan – Mar 2025",
     role: "Analytics Assistant",
-    title: "Getting reports out faster",
+    title: "Marketing analytics",
     body: "I built a Power BI dashboard and automated the pipeline behind it, improving reporting efficiency by 75%. I also compared three approaches to forecasting marketing performance.",
   },
   {
@@ -45,22 +45,28 @@ export const work = [
     date: "Jun 2025 – Present",
     role: "Data Analytics Associate · Enterprise Data Governance",
     featured: true,
+    summary:
+      "I lead Data as a Product governance and semantic evaluations. I set standards for the data we give AI and test whether its answers match how our business works.",
     topics: [
       {
-        label: "Data products",
-        title: "Data as a product",
-        body: "A table can be up to date and still give AI the wrong answer. I lead data product governance at Salesforce. I built a framework to check ownership, documentation, quality and platform maturity, with a separate check for AI use.",
+        label: "Lifecycle",
+        title: "Governance as code",
+        body: "I work with engineers and data owners to define four review gates in the data product lifecycle. I translate ownership, classification and quality policies into dbt and CI/CD test requirements that vary with each product’s risk.",
       },
       {
-        label: "Semantic evaluation",
-        title: "Who counts as active?",
-        body: "An AI answer can add up perfectly and still count the wrong people. I worked with engineers to test answers against business definitions. Try changing “active” for these 100 fictional accounts.",
-        sample: true,
+        label: "Quality",
+        title: "Data quality & observability",
+        body: "I define what teams should monitor in Monte Carlo. I also built tools that let people ask questions in Slack and Linear about where data came from and whether it passed quality checks.",
       },
       {
-        label: "Conversational analytics",
-        title: "What went into that answer?",
-        body: "When someone asks a question in plain English, the definition a model chooses can change the result. I worked on ways to score those choices so people can judge the answers they get.",
+        label: "AI readiness",
+        title: "Is this data ready for AI?",
+        body: "I designed 24 rubrics to measure data product maturity. A separate AI readiness check weighs data quality, documentation, ownership and the maturity of the underlying platform.",
+      },
+      {
+        label: "Semantic evals",
+        title: "Can we trust conversational analytics?",
+        body: "For Salesforce Enterprise Intelligence, I work with engineers to test Claude’s answers to business questions. We define metadata checks and scoring rules for an AI judge to assess whether Claude applied the right business definitions.",
       },
     ],
   },
@@ -110,23 +116,30 @@ export const projects = [
 ];
 export const interests = [
   {
-    title: "Behind the decks",
     label: "DJing",
-    body: "I love DJing and electronic music. The part I kept coming back to while building this site was the feel of a mixer. Try the four house tracks in Mix + FX.",
+    body: "Currently listening to indie dance and tech house.",
+    stamp: "DJ",
+    link: {
+      name: "Spotify",
+      url: "https://open.spotify.com/user/gustavokchavez",
+    },
+    photos: [],
   },
   {
-    title: "Max Styler & Odd Mob",
-    label: "On repeat",
-    body: "Two artists I keep coming back to when I’m digging for music.",
-  },
-  {
-    title: "Liverpool FC",
     label: "Soccer",
-    body: "Soccer is one of my favorite things outside work. Liverpool is my club.",
+    body: "Liverpool FC",
+    stamp: "LFC",
   },
   {
-    title: "Texas football",
-    label: "Game day",
-    body: "I went to the University of Texas at Austin. I’m still in the stands on Saturdays as a Longhorns season ticket holder.",
+    label: "Texas football",
+    body: "UT Austin alum and Longhorns season ticket holder.",
+    stamp: "UT",
+    photos: [],
+  },
+  {
+    label: "Running",
+    body: "Training for my first marathon in Los Angeles on March 7, 2027.",
+    stamp: "26.2",
+    link: { name: "Strava", url: "https://www.strava.com/athletes/128219477" },
   },
 ];

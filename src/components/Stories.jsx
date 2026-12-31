@@ -79,20 +79,6 @@ function Trace({ index, count }) {
     </svg>
   );
 }
-function AccountExample() {
-  const [paid, set] = useState(false);
-  return (
-    <div className="example">
-      <button aria-pressed={!paid} onClick={() => set(false)}>
-        Signed in
-      </button>
-      <button aria-pressed={paid} onClick={() => set(true)}>
-        Paid
-      </button>
-      <output>{paid ? 39 : 64} / 100</output>
-    </div>
-  );
-}
 export function Work() {
   const [cue, pick] = useState(work.length - 1),
     [page, topic] = useState(0);
@@ -168,10 +154,11 @@ export function Work() {
           <div className="micro">{role.date}</div>
           <h1>{role.company}</h1>
           <p>{role.role}</p>
+          {role.summary && <p className="summary">{role.summary}</p>}
         </div>
         <div className="notes">
           {role.topics && (
-            <div className="topics">
+            <div className="topics" role="group" aria-label="Governance topics">
               {role.topics.map((t, i) => (
                 <button
                   key={t.label}
@@ -186,7 +173,6 @@ export function Work() {
           <div className="reveal" key={page}>
             <h2>{part.title}</h2>
             <p>{part.body}</p>
-            {part.sample && <AccountExample />}
           </div>
         </div>
       </article>
@@ -277,6 +263,10 @@ export function Interests() {
   const increment = 360 / interests.length;
   const index = wrap(Math.round(turn / increment), interests.length);
   const current = interests[index];
+  function select(i) {
+    const half = Math.floor(interests.length / 2);
+    move(wrap(i - index + half, interests.length) - half);
+  }
   function move(direction) {
     rotate((t) => (Math.round(t / increment) + direction) * increment);
   }
@@ -354,35 +344,57 @@ export function Interests() {
             <i className="strobe" />
             <i className="vinyl" />
             <span className="index-mark" />
-            <div className="label">
-              <b>GC</b>
-              <span>OFF THE CLOCK</span>
-            </div>
+          </div>
+          <div className="label" aria-hidden="true">
+            <b key={index} className="reveal">
+              {current.stamp}
+            </b>
+            <span>
+              GC–{two(index + 1)} / {two(interests.length)}
+            </span>
           </div>
         </div>
-        <p className="hint">Spin the wheel in either direction.</p>
+        <p className="hint">Spin the record or tap a track.</p>
       </div>
       <article className="interest-copy">
-        <div key={index} className="reveal" aria-live="polite">
-          <span className="micro">
-            {two(index + 1)} / {current.label}
-          </span>
-          <h1>{current.title}</h1>
-          <p>{current.body}</p>
-        </div>
-        <div className="position">
-          <div>
-            {interests.map((v, i) => (
-              <button
-                key={v.label}
-                aria-label={v.label}
-                aria-pressed={index === i}
-                onClick={() => move(wrap(i - index + 2, interests.length) - 2)}
-              />
-            ))}
-          </div>
+        <div className="interest-header">
+          <h1>Off the clock</h1>
           <ArrowPair subject="interest" move={move} />
         </div>
+        <ol className="interest-list">
+          {interests.map((item, i) => (
+            <li key={item.label} className="interest-row">
+              <button aria-pressed={i === index} onClick={() => select(i)}>
+                <span className="micro" aria-hidden="true">
+                  {two(i + 1)}
+                </span>
+                <span className="interest-fact">
+                  <strong>{item.label}</strong>
+                  <span>{item.body}</span>
+                </span>
+              </button>
+              {item.link && (
+                <a
+                  className="profile"
+                  href={item.link.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {item.link.name} <span aria-hidden="true">↗</span>
+                </a>
+              )}
+              {item.photos?.length > 0 && (
+                <div className="photos">
+                  {item.photos.map(({ src, alt }) => (
+                    <a key={src} href={src} target="_blank" rel="noreferrer">
+                      <img src={src} alt={alt} loading="lazy" />
+                    </a>
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ol>
       </article>
     </div>
   );

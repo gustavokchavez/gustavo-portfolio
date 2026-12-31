@@ -71,6 +71,10 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
   }
   await until(() => one(".enter"));
   assert.match(one(".phrase").textContent, /Gustavo/);
+  assert.match(
+    one(".intro-copy").textContent,
+    /data product governance at Salesforce/,
+  );
   one(".enter").click();
   await until(() => one(".sound"));
 
@@ -122,13 +126,26 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
   await until(() => one(".identity h1")?.textContent === "Salesforce");
   assert.equal(all(".cue").length, 5);
   assert.equal(one(".cue[aria-pressed=true]").classList.contains("long"), true);
-  all(".topics button")[1].click();
-  await until(() => one("output")?.textContent === "64 / 100");
-  all(".example button")[1].click();
-  await until(() => one("output")?.textContent === "39 / 100");
+  const current = work.at(-1);
+  assert.equal(all(".topics button").length, 4);
+  for (const [i, topic] of current.topics.entries()) {
+    all(".topics button")[i].click();
+    await until(() => one(".notes h2").textContent === topic.title);
+    assert.equal(one(".identity .summary").textContent, current.summary);
+    assert.equal(one(".notes p").textContent, topic.body);
+    assert.equal(
+      one(".topics button[aria-pressed=true]").textContent,
+      topic.label,
+    );
+    assert.equal(one(".notes output"), null);
+  }
   for (const [i, item] of work.entries()) {
     all(".cue")[i].click();
     await until(() => one(".identity p").textContent === item.role);
+    assert.equal(
+      one(".notes h2").textContent,
+      item.topics?.[0].title ?? item.title,
+    );
   }
   key("ArrowLeft");
   await until(() => one(".identity h1").textContent === "GSD&M");
@@ -147,14 +164,46 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
   pads()[2].click();
   await until(() => one(".platter"));
   const wheel = one(".platter");
+  const selected = (i) =>
+    one(".interest-row button[aria-pressed=true] strong")?.textContent ===
+      interests[i].label &&
+    wheel.getAttribute("aria-valuetext") === interests[i].label &&
+    one(".platter .label b").textContent === interests[i].stamp;
+  assert.deepEqual(
+    all(".interest-fact > span").map((el) => el.textContent),
+    interests.map((item) => item.body),
+  );
+  assert.deepEqual(
+    all(".profile").map((el) => el.href),
+    [
+      "https://open.spotify.com/user/gustavokchavez",
+      "https://www.strava.com/athletes/128219477",
+    ],
+  );
+  assert.equal(
+    all(".photos").length,
+    interests.filter((item) => item.photos?.length).length,
+  );
+  assert.ok(selected(0));
   pointer(wheel, "pointerdown", 335, 422);
   pointer(wheel, "pointermove", 195, 562);
   pointer(wheel, "pointerup", 195, 562);
-  await until(() => one("h1").textContent === interests[1].title);
+  await until(() => selected(1));
   pointer(wheel, "pointerdown", 195, 562);
   pointer(wheel, "pointermove", 335, 422);
   pointer(wheel, "pointerup", 335, 422);
-  await until(() => one("h1").textContent === interests[0].title);
+  await until(() => selected(0));
+  key("ArrowLeft");
+  await until(() => selected(3));
+  all(".interest-row button")[2].click();
+  await until(() => selected(2));
+  wheel.dispatchEvent(
+    new w.KeyboardEvent("keydown", { key: "Home", bubbles: true }),
+  );
+  await until(() => selected(0));
+  click('[aria-label="Next interest"]');
+  await until(() => selected(1));
+  assert.equal(all(".interest-row").length, 4);
   click(".back");
   await until(() => !one(".story"));
   click(".sound");
