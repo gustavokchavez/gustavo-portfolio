@@ -160,6 +160,19 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
   click(".sound");
   await until(() => pads().length === 4);
   assert.equal(all(".strip input[type=file]").length, 4);
+  assert.deepEqual(
+    all(".strip .launch b").map((el) => el.textContent),
+    [
+      "Warehouse Semaphore",
+      "Gravel Groove Engine",
+      "Bolt Cutter Bounce",
+      "Rubber Floor",
+    ],
+  );
+  assert.match(one(".tempo").textContent, /127 BPM/);
+  assert.equal(all(".credits a").length, 5);
+  assert.equal(all(".strip [aria-pressed=true]").length, 0);
+
   assert.equal(one(".key.levels").getAttribute("aria-valuetext"), "Mute");
   const input = one(".send input");
   Object.getOwnPropertyDescriptor(

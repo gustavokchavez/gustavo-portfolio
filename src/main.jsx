@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { useReducedMotion } from "motion/react";
 import BlurText from "./components/BlurText.jsx";
 import { intro, headings } from "./portfolio.js";
+import { bpm, records, sourceLink } from "./mixer/library.js";
 import { MixerAudio } from "./mixer/audio.js";
 import { mountScene } from "./mixer/scene.js";
 import { two, graphite } from "./mixer/math.js";
@@ -46,67 +47,81 @@ function Greeting({ enter }) {
   );
 }
 
-function Performance({ audio, update, play, inputs }) {
-  const [error, setError] = useState("");
+function Performance({ audio, update, play }) {
+  const demos = audio.files.filter((f) => f?.id);
   return (
     <aside className="fx" aria-label="Audio channels and effects">
       <div className="legend">
-        <span>Input</span>
-        <span>Local audio only</span>
+        <span>{demos.length ? "Tech house" : "Local audio"}</span>
+        {demos.length > 0 && <span className="tempo">{bpm} BPM · SYNC</span>}
       </div>
-      {audio.files.map((track, i) => (
-        <div className="strip" style={{ "--ink": graphite[i] }} key={i}>
-          <label title={track?.name}>
-            <span>{two(i + 1)}</span>
-            <b>{track?.name || "Load audio"}</b>
-            <input
-              ref={(el) => (inputs.current[i] = el)}
-              aria-label={"Load channel " + (i + 1)}
-              type="file"
-              accept="audio/*"
-              onChange={(e) => {
-                const file = e.target.files[0];
-                if (file) {
-                  audio.attach(i, file);
-                  update();
-                  e.target.value = "";
-                }
-              }}
-            />
-          </label>
-          {track ? (
-            <>
-              <button onClick={() => play(i)}>
-                {audio.status[i] ? "Pause" : "Play"}
-              </button>
+      {audio.files.map((track, i) => {
+        const active = audio.status[i],
+          busy = audio.loading[i];
+        return (
+          <div
+            className="strip"
+            key={i}
+            style={{ "--ink": graphite[i] }}
+            data-playing={active}
+          >
+            <button
+              className="launch"
+              onClick={() => play(i)}
+              aria-pressed={active}
+              aria-label={
+                (busy ? "Cancel " : active ? "Pause " : "Play ") + track.name
+              }
+            >
+              <span className="led">{two(i + 1)}</span>
+              <b title={track.name}>{track.name}</b>
+              <span className="action">
+                {busy ? "Cancel" : active ? "Pause" : "Play"}
+              </span>
+            </button>
+            {track.id ? (
+              <label title="Use a file from your device">
+                <svg
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  aria-hidden="true"
+                >
+                  <path d="M12 16V3M6 9l6-6 6 6M4 14v6h16v-6" />
+                </svg>
+                <input
+                  aria-label={"Load channel " + (i + 1)}
+                  type="file"
+                  accept="audio/*"
+                  onChange={(e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                      audio.attach(i, file);
+                      update();
+                      e.target.value = "";
+                    }
+                  }}
+                />
+              </label>
+            ) : (
               <button
-                aria-label={"Remove channel " + (i + 1)}
+                className="restore"
+                aria-label={"Restore " + records[i].name}
+                title={"Restore " + records[i].name}
                 onClick={() => {
-                  audio.clear(i);
+                  audio.restore(i);
                   update();
                 }}
               >
-                ×
+                ↺
               </button>
-            </>
-          ) : (
-            <button
-              className="check"
-              onClick={async () => {
-                try {
-                  await audio.check(i);
-                  update();
-                } catch {
-                  setError("Sound is unavailable on this device.");
-                }
-              }}
-            >
-              Test · 3s
-            </button>
-          )}
-        </div>
-      ))}
-      {error && <p role="alert">{error}</p>}
+            )}
+          </div>
+        );
+      })}
       <div className="legend">
         <span>Master FX</span>
         <button
@@ -136,9 +151,24 @@ function Performance({ audio, update, play, inputs }) {
         </label>
       ))}
       <p>
-        Colored knobs pan. Dark knobs filter. Faders set volume. Your files loop
-        here and stay on this device.
+        Tap a track or its pad to play. The included loops stay in sync. Your
+        own files play at their original speed and stay on this device.
       </p>
+      <details className="credits">
+        <summary>Music credits · CC0</summary>
+        {records.map((r) => (
+          <a key={r.id} href={sourceLink(r)} target="_blank" rel="noreferrer">
+            {r.name} ↗
+          </a>
+        ))}
+        <a
+          href="https://wsos.app/media/music/LICENSES.json"
+          target="_blank"
+          rel="noreferrer"
+        >
+          WSOS · CC0 1.0 ↗
+        </a>
+      </details>
     </aside>
   );
 }
@@ -146,7 +176,6 @@ function Performance({ audio, update, play, inputs }) {
 function Mixer({ home }) {
   const root = useRef(null),
     scene = useRef(null),
-    inputs = useRef([]),
     trigger = useRef(null),
     back = useRef(null);
   const [audio] = useState(() => new MixerAudio());
@@ -158,23 +187,27 @@ function Mixer({ home }) {
   const [error, setError] = useState("");
   const [, redraw] = useState(0);
   const opened = bank >= 0;
-  const playing = audio.status.some(Boolean) || !!audio.test;
+  const playing =
+    audio.status.some(Boolean) || audio.loading.some(Boolean) || !!audio.test;
+  useEffect(() => {
+    if (ready && !navigator.connection?.saveData) audio.preload();
+  }, [ready, audio]);
   function update() {
     scene.current?.wake();
     setError("");
     redraw((n) => n + 1);
   }
   async function play(i) {
-    if (!audio.files[i]) {
-      inputs.current[i]?.click();
-      return;
-    }
     try {
-      if (audio.status[i]) audio.pause(i);
+      if (audio.status[i] || audio.loading[i]) audio.pause(i);
       else await audio.play(i);
       update();
     } catch {
-      setError("Try a different audio file, like an MP3 or WAV.");
+      setError(
+        audio.files[i]?.id
+          ? "Couldn’t play that loop. Tap to retry or load your own track."
+          : "Try a different audio file, like an MP3 or WAV.",
+      );
     }
   }
   function center() {
@@ -182,6 +215,7 @@ function Mixer({ home }) {
     scene.current?.center();
   }
   function changeDeck() {
+    if (!deck) audio.preload();
     center();
     update();
     setDeck((v) => !v);
@@ -320,14 +354,7 @@ function Mixer({ home }) {
               hidden={!ready}
             />
           </div>
-          {deck && (
-            <Performance
-              audio={audio}
-              update={update}
-              play={play}
-              inputs={inputs}
-            />
-          )}
+          {deck && <Performance audio={audio} update={update} play={play} />}
         </div>
         {ready && (
           <footer className="foot">

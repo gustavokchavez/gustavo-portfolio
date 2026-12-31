@@ -112,7 +112,7 @@ export const interests = [
   {
     title: "Behind the decks",
     label: "DJing",
-    body: "I love DJing and electronic music. The part I kept coming back to while building this site was the feel of a mixer. Try a track of your own in Mix + FX.",
+    body: "I love DJing and electronic music. The part I kept coming back to while building this site was the feel of a mixer. Try the four house tracks in Mix + FX.",
   },
   {
     title: "Max Styler & Odd Mob",

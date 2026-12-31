@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "music": "node scripts/prepare-music.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test",

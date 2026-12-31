@@ -1,3 +1,4 @@
+import { bpm } from "./library.js";
 import { headings } from "../portfolio.js";
 import { two } from "./math.js";
 import { valueText } from "./audio.js";
@@ -22,7 +23,13 @@ export function drawDisplay(c, state) {
   c.font = "bold 13px Menlo,monospace";
   text(main, 7, 17, "#faf9f4");
   text(
-    selected < 0 ? "MIX" : control || state.deck ? "AUDIO" : "OPEN",
+    selected < 0
+      ? state.deck && state.synced
+        ? bpm + " BPM"
+        : "MIX"
+      : control || state.deck
+        ? "AUDIO"
+        : "OPEN",
     207,
     17,
     "#ff8b52",
@@ -38,7 +45,7 @@ export function drawDisplay(c, state) {
       "right",
     );
   } else if (!state.playing) {
-    text(state.deck ? "LOAD A TRACK" : "AUDIO OFF", 7, 39, "#b2d7ff");
+    text(state.deck ? "TAP TO PLAY" : "AUDIO OFF", 7, 39, "#b2d7ff");
     text("4 CH", 207, 39, "#afb4bd", "right");
   } else {
     for (let i = 0; i < 4; i++)

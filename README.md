@@ -8,18 +8,32 @@ Use Node.js 24 and npm.
 
 ```sh
 npm ci
+npm run music
 npm run dev
 ```
 
-Open the local URL printed by Vite. Changes show up as you edit.
+Open the local URL printed by Vite. Changes show up as you edit. Run `npm run music` once per checkout to download and verify the four starter tracks for local development. The controls and local files work without an internet connection.
 
 ## Try it
 
 - **Explore the mixer** opens a four-channel console. A reduced-motion preference skips the intro animation and section transitions.
 - Drag the case in either direction for a full turn. **Rotate** makes the entire surface draggable, including the faders. **Re-center** or the R key restores the front view.
 - The three wide pads open **Work**, **Side Projects** and **Interests**. Drag the work timeline between roles, tap the project sampler or spin the record. Arrow keys move between entries. Escape goes back.
-- In **Mix + FX**, the pads become four play/pause buttons. Load your own recordings, or use a quiet three-second test tone. The files stay in the browser, loop while playing and are released when you leave the mixer. There are no bundled songs.
+- In **Mix + FX**, tap a track name or a numbered pad. Each starter loop joins the same 127 BPM mix. Use the upload icon to replace a track with a local file, then the return arrow to restore the preset. Local files stay on your device and play at their native tempo.
 - The colored knobs handle pan. The smaller knobs control low-pass filters. Faders set volume and go to true mute. Double-click for center pan, an open filter or full volume. The meters measure post-fader levels. The effects panel blends in delay, room reverb and saturation in parallel with the dry mix.
+
+## Music
+
+The four instrumentals below are dedicated to the public domain by WebSpread OS under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The [publisher’s manifest](https://wsos.app/media/music/LICENSES.json) lists authorship, licensing, loop points, byte counts and SHA-256 checksums.
+
+| Pad | Track                                                               | Original tempo |
+| --- | ------------------------------------------------------------------- | -------------- |
+| 01  | [Warehouse Semaphore](https://wsos.app/music/warehouse-semaphore)   | 125 BPM        |
+| 02  | [Gravel Groove Engine](https://wsos.app/music/gravel-groove-engine) | 124 BPM        |
+| 03  | [Bolt Cutter Bounce](https://wsos.app/music/bolt-cutter-bounce)     | 126 BPM        |
+| 04  | [Rubber Floor](https://wsos.app/music/rubber-floor)                 | 127 BPM        |
+
+The [deployment step](scripts/prepare-music.mjs) checks the downloaded M4A files against [pinned metadata](src/mixer/library.js) before serving them from the same site. A missing or changed recording fails the deployment. Playback uses each file’s 32-bar loop and a shared Web Audio clock. The speed adjustment also changes pitch slightly. The browser warms the compressed files once the mixer is ready and decodes tracks individually on demand.
 
 ## Edit the site
 
@@ -49,7 +63,7 @@ The check runs the math, audio-routing, responsive layout and simulated interact
 
 ## Deploy on Vercel
 
-Import [gustavokchavez/gustavo-portfolio](https://github.com/gustavokchavez/gustavo-portfolio) in [Vercel](https://vercel.com/new). Choose the Vite preset, keep the repository root, use `npm run build` and serve `dist`. Node.js 24 is specified in `package.json`. No server, database, secrets or domain purchase are required.
+Import [gustavokchavez/gustavo-portfolio](https://github.com/gustavokchavez/gustavo-portfolio) in [Vercel](https://vercel.com/new). Choose the Vite preset, keep the repository root, keep the build command in `vercel.json` and serve `dist`. Node.js 24 is specified in `package.json`. No server, database, secrets or domain purchase are required.
 
 With Git integration enabled, use a branch for a preview and merge into `main` for production. You can add a custom domain under project settings later.
 

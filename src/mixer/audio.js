@@ -1,4 +1,5 @@
 import { clip } from "./math.js";
+import { audioPath, records, cycle, bpm } from "./library.js";
 
 // A quadratic taper gives more travel at low levels. Fully down is a true mute.
 export const gainAt = (position) => clip(position) ** 2;
@@ -24,7 +25,7 @@ export function valueText(kind, n) {
 // Parallel returns keep the dry signal intact, including at 0% wet.
 export function createEffects(ctx, source, output) {
   const echo = ctx.createDelay(1);
-  echo.delayTime.value = 0.355;
+  echo.delayTime.value = 45 / bpm; // Dotted eighth at the library tempo
   const feedback = ctx.createGain();
   feedback.gain.value = 0.38;
   echo.connect(feedback).connect(echo);
@@ -100,7 +101,14 @@ export class MixerAudio {
     this.values = defaultValues();
     this.fx = [0, 0, 0];
     this.pending = Array(4).fill(0);
-    this.files = Array(4).fill(null);
+    this.files = [...records];
+    this.loading = Array(4).fill(false);
+    this.library = new Map();
+    this.cues = Array(4).fill(null);
+    this.origin = null;
+    this.offset = 0;
+    this.abort = new AbortController();
+
     this.status = Array(4).fill(false);
     this.meters = [0, 0, 0, 0];
   }
@@ -131,37 +139,131 @@ export class MixerAudio {
     this.files[i] = { el, name: file.name, url: URL.createObjectURL(file) };
     el.src = this.files[i].url;
   }
+  // Warm compressed audio only. Nothing opens the speakers until the user taps Play.
+  preload() {
+    if (typeof globalThis.window?.fetch !== "function") return;
+    for (const record of records) this.read(record).catch(() => {});
+  }
+  read(record) {
+    if (!this.library.has(record)) {
+      const pending = window
+        .fetch(audioPath(record), { signal: this.abort.signal })
+        .then(async (response) => {
+          if (!response.ok) throw Error("Recording not available");
+          const data = await response.arrayBuffer();
+          if (data.byteLength !== record.bytes)
+            throw Error("Incomplete recording");
+          return data;
+        })
+        .catch((error) => {
+          this.library.delete(record);
+          throw error;
+        });
+      this.library.set(record, pending);
+    }
+    return this.library.get(record);
+  }
+  position(time) {
+    return this.origin === null
+      ? this.offset
+      : Math.max(0, time - this.origin) % cycle;
+  }
+  startRecord(i, record, buffer) {
+    const ctx = this.ctx;
+    if (buffer.duration < record.start + record.seconds)
+      throw Error("Incomplete loop");
+    const source = ctx.createBufferSource(),
+      fade = ctx.createGain();
+    const time = ctx.currentTime + 0.022;
+    // Every record is 32 bars. Joining at the current phrase keeps decks locked,
+    // even when fetching or decoding completes at different times.
+    const rate = record.seconds / cycle;
+    const phase = this.position(time);
+    if (this.origin === null) this.origin = time - phase;
+    source.buffer = buffer;
+    source.loop = true;
+    source.loopStart = record.start;
+    source.loopEnd = record.start + record.seconds;
+    source.playbackRate.value = rate;
+    fade.gain.setValueAtTime(0, time);
+    fade.gain.linearRampToValueAtTime(1, time + 0.014);
+    source.connect(fade).connect(this.bus.channels[i].input);
+    source.onended = () => {
+      source.disconnect();
+      fade.disconnect();
+    };
+    source.start(time, record.start + phase * rate);
+    this.cues[i] = { source, fade };
+  }
   async play(i) {
     const track = this.files[i];
-    if (!track) return;
+    if (!track || this.loading[i] || this.status[i]) return;
     const ticket = ++this.pending[i];
-    await this.enable();
-    if (ticket !== this.pending[i] || track !== this.files[i]) return;
-    if (!track.source) {
-      track.source = this.ctx.createMediaElementSource(track.el);
-      track.source.connect(this.bus.channels[i].input);
+    const valid = () => ticket === this.pending[i] && track === this.files[i];
+    this.loading[i] = true;
+    this.onChange?.();
+    try {
+      await this.enable();
+      if (!valid()) return;
+      if (track.id) {
+        const bytes = await this.read(track);
+        if (!valid()) return;
+        // decodeAudioData takes ownership of its input. Keep the compressed copy for replays.
+        const buffer = await this.ctx.decodeAudioData(bytes.slice(0));
+        if (!valid()) return;
+        this.startRecord(i, track, buffer);
+      } else {
+        if (!track.source) {
+          track.source = this.ctx.createMediaElementSource(track.el);
+          track.source.connect(this.bus.channels[i].input);
+        }
+        await track.el.play();
+      }
+      if (valid()) this.status[i] = true;
+    } catch (error) {
+      if (valid()) throw error;
+    } finally {
+      if (valid()) {
+        this.loading[i] = false;
+        this.onChange?.();
+      }
     }
-    await track.el.play();
-    if (this.files[i] === track && ticket === this.pending[i])
-      this.status[i] = true;
   }
   pause(i) {
     this.pending[i]++;
-    this.files[i]?.el.pause();
+    this.loading[i] = false;
+    const voice = this.cues[i];
+    if (voice) {
+      const t = this.ctx.currentTime;
+      voice.fade.gain.cancelScheduledValues(t);
+      voice.fade.gain.setTargetAtTime(0, t, 0.005);
+      voice.source.stop(t + 0.035);
+      this.cues[i] = null;
+      if (!this.cues.some(Boolean)) {
+        this.offset = this.position(t);
+        this.origin = null;
+      }
+    }
+    this.files[i]?.el?.pause();
     this.status[i] = false;
   }
   stop() {
     for (let i = 0; i < 4; i++) this.pause(i);
     this.stopTest();
   }
+  restore(i) {
+    this.clear(i);
+    this.files[i] = records[i];
+  }
   clear(i) {
     const file = this.files[i];
-    if (!file) return;
     this.pause(i);
-    file.source?.disconnect();
-    file.el.removeAttribute("src");
-    file.el.load();
-    URL.revokeObjectURL(file.url);
+    if (file?.el) {
+      file.source?.disconnect();
+      file.el.removeAttribute("src");
+      file.el.load();
+      URL.revokeObjectURL(file.url);
+    }
     this.files[i] = null;
   }
   stopTest() {
@@ -206,6 +308,8 @@ export class MixerAudio {
   }
   dispose() {
     this.stop();
+    this.abort.abort();
+    this.library.clear();
     this.files.forEach((_, i) => this.clear(i));
     this.ctx?.close();
   }

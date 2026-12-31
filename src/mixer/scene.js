@@ -180,6 +180,7 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
     const speed = (seconds) => (s.reduce ? 1 : 1 - Math.exp(-dt / seconds));
     const approach = (x, y, secs) =>
       Math.abs(x - y) < 0.001 ? y : blend(x, y, speed(secs));
+    s.synced = audio.files.some((t) => t?.id);
     s.playing = audio.status.some(Boolean) || !!audio.test;
     const moving =
       dirty ||
