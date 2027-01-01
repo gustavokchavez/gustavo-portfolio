@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { work, projects, interests } from "../portfolio.js";
+import { work, mixer, interests } from "../portfolio.js";
 import { two } from "../mixer/math.js";
 import { PhotoGallery } from "./PhotoGallery.jsx";
 
@@ -181,18 +181,10 @@ export function Work() {
   );
 }
 
-export function Projects() {
-  const [active, pick] = useState(0),
-    [step, setStep] = useState(0);
-  const project = projects[active];
-  function select(i) {
-    pick(i);
-    setStep(0);
-  }
-  function move(d) {
-    select(wrap(active + d, projects.length));
-  }
-  useArrows(move);
+export function Projects({ onPlay }) {
+  const [step, setStep] = useState(0);
+  const { name, notes, url } = mixer;
+  useArrows((delta) => setStep((index) => wrap(index + delta, notes.length)));
   return (
     <div className="rack-view">
       <div className="rack">
@@ -201,58 +193,45 @@ export function Projects() {
         <i className="bolt" />
         <i className="bolt" />
         <div className="rack-head">
-          <strong>GC–FX</strong>
-          <span className="micro">Project sampler</span>
+          <strong>{name}</strong>
+          <span className="micro">Interactive portfolio</span>
           <i />
         </div>
         <div className="lcd">
           <div className="lcd-top micro">
+            <span>Project notes</span>
             <span>
-              P{two(active + 1)} &nbsp; / &nbsp; {project.type}
+              {two(step + 1)} / {two(notes.length)}
             </span>
-            <span>0{step + 1}–03</span>
           </div>
-          <article
-            className="reveal"
-            key={active + "-" + step}
-            aria-live="polite"
-          >
-            <h1>{project.name}</h1>
-            <p>{project.notes[step]}</p>
-            {project.url && (
-              <a href={project.url} target="_blank" rel="noreferrer">
-                Source on GitHub ↗
-              </a>
-            )}
+          <article aria-live="polite" aria-atomic="true">
+            <div className="reveal" key={step}>
+              <h1>{notes[step].title}</h1>
+              <p>{notes[step].body}</p>
+            </div>
           </article>
         </div>
-        <div className="banks" role="group" aria-label="Project details">
-          {["Idea", "Process", "Build"].map((name, i) => (
+        <div className="pads" role="group" aria-label="Project notes">
+          {notes.map(({ label }, i) => (
             <button
-              key={name}
-              onClick={() => setStep(i)}
+              key={label}
               aria-pressed={i === step}
+              onClick={() => setStep(i)}
             >
-              <i />
-              {name}
+              <small aria-hidden="true">{two(i + 1)}</small>
+              <span>{label}</span>
             </button>
           ))}
         </div>
-        <div className="pads" role="group" aria-label="Select a project">
-          {projects.map((p, i) => (
-            <button
-              key={p.name}
-              aria-label={p.name}
-              aria-pressed={i === active}
-              onClick={() => select(i)}
-            >
-              <small>{two(i + 1)}</small>
-              <span>{p.label}</span>
-            </button>
-          ))}
+        <div className="project-actions">
+          <button onClick={onPlay}>
+            <span aria-hidden="true">▶</span> Play the mixer
+          </button>
+          <a href={url} target="_blank" rel="noreferrer">
+            Source on GitHub ↗
+          </a>
         </div>
       </div>
-      <p className="hint">Tap a pad to switch projects.</p>
     </div>
   );
 }
@@ -351,7 +330,7 @@ export function Interests() {
               {current.stamp}
             </b>
             <span>
-              GC–{two(index + 1)} / {two(interests.length)}
+              {two(index + 1)} / {two(interests.length)}
             </span>
           </div>
         </div>

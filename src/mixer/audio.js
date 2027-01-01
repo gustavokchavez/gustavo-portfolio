@@ -4,21 +4,32 @@ import { audioPath, records, cycle, bpm } from "./library.js";
 // A quadratic taper gives more travel at low levels. Fully down is a true mute.
 export const gainAt = (position) => clip(position) ** 2;
 export const panAt = (position) => 2 * clip(position) - 1;
-export const cutoffAt = (position) => 160 * 125 ** clip(position);
+// A DJ filter sweeps from low-pass through neutral at noon to high-pass.
+// Keep both filters connected so crossing noon never switches audio nodes.
+export const cutoffAt = (position) => 160 * 125 ** clip(2 * position);
+export const highpassAt = (position) =>
+  20 * (301 ** clip(2 * position - 1) - 1);
 export const defaultValues = () => ({
   levels: [0.78, 0.55, 0.7, 0.64],
   pan: [0.5, 0.5, 0.5, 0.5],
-  tone: [1, 1, 1, 1],
+  tone: [0.5, 0.5, 0.5, 0.5],
 });
 export function valueText(kind, n) {
   if (kind === "pan")
     return Math.abs(n - 0.5) < 0.005
       ? "Center"
       : Math.round(Math.abs(panAt(n)) * 100) + (n < 0.5 ? "% L" : "% R");
-  if (kind === "tone")
-    return cutoffAt(n) > 999
-      ? (cutoffAt(n) / 1000).toFixed(1) + " kHz"
-      : Math.round(cutoffAt(n)) + " Hz";
+  if (kind === "tone") {
+    if (n === 0.5) return "Open";
+    const low = n < 0.5;
+    const hz = low ? cutoffAt(n) : highpassAt(n);
+    return (
+      (low ? "LP " : "HP ") +
+      (hz >= 1000
+        ? (hz / 1000).toFixed(1) + " kHz"
+        : Math.max(1, Math.round(hz)) + " Hz")
+    );
+  }
   return n < 0.001 ? "Mute" : (20 * Math.log10(gainAt(n))).toFixed(1) + " dB";
 }
 
@@ -66,31 +77,38 @@ export function createBus(ctx, settings) {
   const channels = settings.levels.map((_, i) => {
     const input = ctx.createGain(),
       filter = ctx.createBiquadFilter(),
+      highpass = ctx.createBiquadFilter(),
       pan = ctx.createStereoPanner(),
       fader = ctx.createGain(),
       meter = ctx.createAnalyser();
     filter.type = "lowpass";
     filter.frequency.value = cutoffAt(settings.tone[i]);
     filter.Q.value = -3;
+    highpass.type = "highpass";
+    highpass.frequency.value = highpassAt(settings.tone[i]);
+    highpass.Q.value = -3;
     pan.pan.value = panAt(settings.pan[i]);
     fader.gain.value = gainAt(settings.levels[i]);
     meter.fftSize = 512;
     input
       .connect(filter)
+      .connect(highpass)
       .connect(pan)
       .connect(fader)
       .connect(meter)
       .connect(master);
     const samples = new Float32Array(meter.fftSize);
-    return { input, filter, pan, fader, meter, samples };
+    return { input, filter, highpass, pan, fader, meter, samples };
   });
   function update(kind, i, value) {
-    const { filter, pan, fader } = channels[i];
-    const param = { levels: fader.gain, pan: pan.pan, tone: filter.frequency }[
-      kind
-    ];
-    const target = { levels: gainAt, pan: panAt, tone: cutoffAt }[kind](value);
-    param.setTargetAtTime(target, ctx.currentTime, 0.012);
+    const { filter, highpass, pan, fader } = channels[i];
+    const set = (param, target) =>
+      param.setTargetAtTime(target, ctx.currentTime, 0.012);
+    if (kind === "tone") {
+      set(filter.frequency, cutoffAt(value));
+      set(highpass.frequency, highpassAt(value));
+    } else if (kind === "pan") set(pan.pan, panAt(value));
+    else set(fader.gain, gainAt(value));
   }
   const setEffect = createEffects(ctx, master, limiter);
   return { channels, update, setEffect };

@@ -1,6 +1,6 @@
-# Gustavo Chavez · GC–04
+# Gustavo Chavez · GC-18
 
-A personal portfolio you can play like a four-channel mixer. Built with React, Vite, Three.js and Web Audio.
+A three-channel portfolio with a playable four-channel audio mixer. Built with React, Vite, Three.js and Web Audio.
 
 ## Run locally
 
@@ -16,11 +16,12 @@ Open the local URL printed by Vite. Changes show up as you edit. Run `npm run mu
 
 ## Try it
 
-- **Explore the mixer** opens a four-channel console. A reduced-motion preference skips the intro animation and section transitions.
-- Drag the case in either direction for a full turn. **Rotate** makes the entire surface draggable, including the faders. **Re-center** or the R key restores the front view.
-- The three wide pads open **Work**, **Side Projects** and **Interests**. Drag the work timeline between roles, tap the project sampler or spin the record. Arrow keys move between entries. Escape goes back.
-- In **Mix + FX**, tap a track name or a numbered pad. Each starter loop joins the same 127 BPM mix. Use the upload icon to replace a track with a local file, then the return arrow to restore the preset. Local files stay on your device and play at their native tempo.
-- The colored knobs handle pan. The smaller knobs control low-pass filters. Faders set volume and go to true mute. Double-click for center pan, an open filter or full volume. The meters measure post-fader levels. The effects panel blends in delay, room reverb and saturation in parallel with the dry mix.
+- **See my work** opens the three portfolio pads. **Play the mixer** goes directly to the four-channel audio controls. Playback starts when you choose a channel. A reduced-motion preference skips the intro animation and section transitions.
+- Drag the case slowly to position it, or flick and release to let it spin. Grab it again to stop it. **Rotate** makes the entire surface draggable, including the faders. Reduced motion keeps rotation manual. **Re-center** or the R key restores the front view.
+- The three pads open **Work** (blue), **Projects** (orange) and **Interests** (green). Hover over a knob or fader, focus it with the keyboard or tap it to see its fixed value on the display. The faders represent each channel’s influence. Drag the work timeline between roles, explore the GC-18 build notes or spin the record to explore DJing, soccer, Texas football and running. Arrow keys move between entries. Escape goes back.
+- Choose **Now mix it yourself** below the work mixer to switch to audio. Tap a track name or a numbered pad. Each starter loop joins the same 127 BPM mix. Use the upload icon to replace a track with a local file, then the return arrow to restore the preset. Local files stay on your device and play at their native tempo.
+- In the playable mixer, all knobs start at noon. Colored knobs pan the sound. The smaller filter knobs cut highs to the left and bass to the right. The faders set volume down to true mute, and the meters show the resulting level. Double-click for center pan, an open filter or full volume.
+- Drag the Echo, Room and Drive knobs up or right to add effects. Drag back, use the arrow keys, or double-click a knob to reset it. **Reset FX** returns all three to zero.
 
 ## Music
 
@@ -39,9 +40,9 @@ The [deployment step](scripts/prepare-music.mjs) checks the downloaded M4A files
 
 | File                                                                    | What it controls                                  |
 | ----------------------------------------------------------------------- | ------------------------------------------------- |
-| [src/portfolio.js](src/portfolio.js)                                    | Intro, career information, projects and interests |
+| [src/portfolio.js](src/portfolio.js)                                    | Intro, career information, GC-18 and interests |
 | [src/main.jsx](src/main.jsx)                                            | Screen flow and audio controls                    |
-| [src/components/Stories.jsx](src/components/Stories.jsx)                | Work timeline, project sampler and jogwheel       |
+| [src/components/Stories.jsx](src/components/Stories.jsx)                | Work timeline, GC-18 notes and jogwheel       |
 | [src/styles.css](src/styles.css) and [src/stories.css](src/stories.css) | Typography, layouts and transitions               |
 | [src/mixer/scene.js](src/mixer/scene.js)                                | Pointer and keyboard controls, spin and animation |
 | [src/mixer/math.js](src/mixer/math.js)                                  | Responsive projection and control alignment       |

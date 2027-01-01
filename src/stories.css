@@ -5,7 +5,7 @@
   background: #08090a;
   display: flex;
   flex-direction: column;
-  animation: screen 0.5s 0.26s both cubic-bezier(0.22, 0.8, 0.25, 1);
+  animation: screen 0.22s both cubic-bezier(0.22, 0.8, 0.25, 1);
 }
 .story .top {
   flex-shrink: 0;
@@ -31,18 +31,16 @@
   font-size: 16px;
 }
 .reveal {
-  animation: gcs-up 0.38s both;
+  animation: gcs-up 0.22s both;
 }
 @keyframes screen {
   from {
     opacity: 0;
-    transform: scale(0.82);
-    filter: blur(9px);
+    transform: scale(0.975);
   }
   to {
     opacity: 1;
     transform: none;
-    filter: none;
   }
 }
 .story h1,
@@ -136,7 +134,7 @@
   fill: #62666c;
   transition: fill 0.25s;
   transform-origin: left center;
-  animation: scan 0.75s 0.42s both;
+  animation: scan 0.3s both;
 }
 .cue:hover svg {
   fill: #c6c6c3;
@@ -295,13 +293,13 @@
     0 12px #27282b,
     0 25px 50px #000c;
   padding: clamp(26px, 3.5vw, 51px);
-  animation: lift 0.72s 0.37s both;
+  animation: lift 0.29s both;
   transform-origin: center bottom;
 }
 @keyframes lift {
   from {
     opacity: 0;
-    transform: perspective(1400px) rotateX(32deg) translateY(40%);
+    transform: perspective(1400px) rotateX(9deg) translateY(7%);
   }
   to {
     opacity: 1;
@@ -382,52 +380,15 @@
   font-size: clamp(16px, 1.48vw, 20px);
   margin-top: 12px;
 }
-.lcd a {
-  color: #a7fbc8;
-  display: inline-block;
-  margin-top: 10px;
-  text-underline-offset: 4px;
-}
-.banks,
 .pads {
   display: grid;
   gap: 13px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 22px;
 }
-.banks {
-  grid-template-columns: repeat(3, 1fr);
-  margin: 22px 0 30px;
-}
-.banks button,
 .pads button {
-  background: linear-gradient(#4b4c50, #39393d);
-  box-shadow:
-    inset 0 1px #ffffff48,
-    0 3px #17171c,
-    0 4px 1px #000,
-    0 5px 6px #0007;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-  min-height: 41px;
-  border-radius: 7px;
-  font-weight: 500;
   border: 1px solid #1a1a1f;
-}
-.banks button i {
-  height: 6px;
-  width: 6px;
-  border-radius: 50%;
-  background: #141415;
-}
-.banks button[aria-pressed="true"] i {
-  background: #95f9bd;
-  box-shadow: 0 0 8px #9afcbe99;
-}
-.pads {
-  grid-template-columns: repeat(4, 1fr);
-}
-.pads button {
+  border-radius: 7px;
   height: clamp(74px, 11svh, 123px);
   font-size: clamp(18px, 2vw, 29px);
   position: relative;
@@ -456,15 +417,41 @@
     0 5px 13px #f961253a;
   transform: translateY(3px);
 }
-.pads button:active,
-.banks button:active {
+.pads button:active {
   transform: translateY(4px);
 }
-.rack-view .hint {
-  margin-top: 38px;
+.project-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-top: 26px;
+  gap: 8px 18px;
+  font-weight: 500;
+  font-size: clamp(16px, 1.4vw, 20px);
+}
+.project-actions button,
+.project-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  min-height: 44px;
+}
+.project-actions button span {
+  font-size: 0.76em;
+  color: var(--accent);
+}
+.project-actions a {
+  color: #d8d9da;
+  text-decoration: none;
+}
+.project-actions :is(a, button):hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .view-2 {
+  --accent: #49c982;
   background: radial-gradient(ellipse at 31% 50%, #2a2c32, #08090b 57%);
 }
 .interests-view {
@@ -493,11 +480,11 @@
   touch-action: none;
   cursor: grab;
   user-select: none;
-  animation: spin-in 1.12s 0.25s both cubic-bezier(0.13, 0.72, 0.08, 1);
+  animation: spin-in 0.32s both cubic-bezier(0.13, 0.72, 0.08, 1);
 }
 @keyframes spin-in {
   from {
-    transform: rotate(-72deg) scale(0.72);
+    transform: rotate(-18deg) scale(0.96);
   }
   to {
     transform: none;
@@ -584,8 +571,8 @@
   left: 49.6%;
   width: 0.9%;
   height: 11%;
-  background: #ff7043;
-  box-shadow: 0 0 8px #ff633577;
+  background: var(--accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 46%, transparent);
   border-radius: 4px;
 }
 .platter .label {
@@ -595,7 +582,11 @@
   container-type: inline-size;
   text-align: center;
   color: #211611;
-  background: radial-gradient(circle at 46% 40%, #fb8a57, #fe632f);
+  background: radial-gradient(
+    circle at 46% 40%,
+    color-mix(in srgb, var(--accent) 68%, white),
+    var(--accent)
+  );
   border: 5px solid #0d0e0f;
   box-shadow: 0 0 0 2px #4b4b4f;
 }
@@ -1007,8 +998,7 @@
   .lcd article p {
     font-size: 16px;
   }
-  .pads,
-  .banks {
+  .pads {
     gap: 6px;
   }
   .pads button {
@@ -1016,9 +1006,10 @@
     height: 76px;
     padding-top: 10px;
   }
-  .banks button {
+  .project-actions {
+    margin-top: 18px;
     font-size: 15px;
-    gap: 5px;
+    gap: 0 10px;
   }
   .pads button small {
     font-size: 9px;
@@ -1076,6 +1067,9 @@
   }
 }
 @media (max-width: 360px) {
+  .project-actions {
+    justify-content: center;
+  }
   .topics {
     display: grid;
     grid-template-columns: 1fr 1fr;

@@ -1,11 +1,67 @@
+export const mixer = {
+  name: "GC-18",
+  url: "https://github.com/gustavokchavez/gustavo-portfolio",
+  notes: [
+    {
+      label: "Idea",
+      title: "Why GC-18?",
+      body: "I wanted to share what I do at work and what I do behind the decks. GC comes from my initials, and 18 was my soccer number.",
+    },
+    {
+      label: "Design",
+      title: "Two ways to mix",
+      body: "I gave each part of my life a channel on the work mixer. Switch to the playable mixer and you can blend four tracks, sweep the filters and add effects.",
+    },
+    {
+      label: "Build",
+      title: "Sound and motion",
+      body: "I built the case in Three.js and wired the tracks through Web Audio. Give the mixer a flick and it uses your release speed to decide how far to spin.",
+    },
+  ],
+};
+
 export const intro = {
   heading: "Hi, I’m Gustavo",
   lines: [
     "I lead data product governance at Salesforce.",
-    "I also DJ, so I built a mixer you can play.",
+    "I also DJ, so I built a mixer you can play with.",
   ],
 };
-export const headings = ["Work", "Side Projects", "Interests"];
+
+// Review values, on independent 0–100 scales. The two knobs describe each
+// channel, and its fader shows how much it influences my life.
+export const personalMix = [
+  {
+    label: "Work",
+    preview: "Career timeline",
+    pan: ["Curiosity", 92],
+    tone: ["Analysis", 84],
+    levels: ["Influence", 85],
+  },
+  {
+    label: "Projects",
+    preview: mixer.name + " · How I built it",
+    pan: ["Creativity", 78],
+    tone: ["Execution", 62],
+    levels: ["Influence", 70],
+  },
+  {
+    label: "Interests",
+    preview: "DJing · Sports · Running",
+    pan: ["Discipline", 92],
+    tone: ["Expression", 68],
+    levels: ["Influence", 84],
+  },
+];
+export const headings = personalMix.map((channel) => channel.label);
+const positions = (kind) =>
+  personalMix.map((channel) => channel[kind][1] / 100);
+export const personalSettings = {
+  pan: positions("pan"),
+  tone: positions("tone"),
+  levels: positions("levels"),
+};
+
 export const work = [
   {
     company: "Giant Spoon",
@@ -69,49 +125,6 @@ export const work = [
         body: "For Salesforce Enterprise Intelligence, I work with engineers to test Claude’s answers to business questions. We define metadata checks and scoring rules for an AI judge to assess whether Claude applied the right business definitions.",
       },
     ],
-  },
-];
-export const projects = [
-  {
-    label: "Kin",
-    type: "Garmin watch face",
-    name: "Kin for Garmin",
-    notes: [
-      "I wanted a personal photo on my watch and the time at a glance. I had 390 pixels across to fit both, plus the weather and my daily stats.",
-      "I gave the clock the most space. In low power, the photo and stats disappear. The dim clock and date shift slightly each minute to protect the display.",
-      "I tested both modes in the Forerunner 165 Music simulator and fixed clipped text, then checked the minute-by-minute updates.",
-    ],
-  },
-  {
-    label: "Coffee",
-    type: "Demand forecasting",
-    name: "The morning rush",
-    notes: [
-      "How much demand should a coffee shop plan for? I explored the sales patterns of three shops in New York City.",
-      "I built time-based features in R and looked at the differences between the shops before fitting forecasts.",
-      "I used the fable package to make forecasts with exponential smoothing and ARIMA models.",
-    ],
-  },
-  {
-    label: "Media",
-    type: "Marketing mix",
-    name: "Where would $10M go?",
-    notes: [
-      "I simulated a $10 million marketing budget and asked how to split it across campaigns.",
-      "I explored historical performance and modeled the relationship between spending and revenue with Python and scikit-learn.",
-      "I used Gurobi to turn those predictions into a proposed budget allocation for future campaigns.",
-    ],
-  },
-  {
-    label: "GC–04",
-    type: "Interactive portfolio",
-    name: "This mixer",
-    notes: [
-      "I wanted you to learn how I think by playing with something I built. A DJ mixer felt like the right place to start.",
-      "I separated the three portfolio pads from the four audio channels. The knobs and faders control sound, and each pad opens a different instrument.",
-      "Three.js draws the case and controls. Web Audio handles the sound. If your browser can’t run the 3D view, a canvas version takes over.",
-    ],
-    url: "https://github.com/gustavokchavez/gustavo-portfolio",
   },
 ];
 function photo(name, alt, focus = "50%") {

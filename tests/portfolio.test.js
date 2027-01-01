@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import { setTimeout as wait } from "node:timers/promises";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { build } from "vite";
-import { headings, work, projects, interests } from "../src/portfolio.js";
+import {
+  headings,
+  work,
+  mixer,
+  interests,
+  personalMix,
+} from "../src/portfolio.js";
 
 // Render the app in a simulated DOM without a GPU. Drawing commands are
 // stubbed here, but the app, fallback geometry and event listeners run.
@@ -30,13 +36,16 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
     observe() {}
     disconnect() {}
   };
-  w.matchMedia = () => ({
+  const motion = Object.assign(new w.EventTarget(), {
     matches: true,
     addListener() {},
     removeListener() {},
-    addEventListener() {},
-    removeEventListener() {},
   });
+  w.matchMedia = () => motion;
+  function reduceMotion(matches) {
+    motion.matches = matches;
+    motion.dispatchEvent(new w.Event("change"));
+  }
   w.HTMLElement.prototype.getBoundingClientRect = () => ({
     left: 0,
     top: 0,
@@ -44,8 +53,14 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
     height: 844,
   });
   w.HTMLElement.prototype.setPointerCapture = () => {};
+  const drawn = new Set();
+  const poses = new Set();
   const context = new Proxy(
-    {},
+    {
+      fillText: (label) => drawn.add(label),
+      measureText: (label) => ({ width: label.length * 9 }),
+      transform: (a, b, c, d) => poses.add([a, b, c, d].join(",")),
+    },
     { get: (target, key) => target[key] || (() => ({ addColorStop() {} })) },
   );
   w.HTMLCanvasElement.prototype.getContext = (name) =>
@@ -76,8 +91,22 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
     one(".intro-copy").textContent,
     /data product governance at Salesforce/,
   );
-  one(".enter").click();
-  await until(() => one(".sound"));
+  assert.ok(
+    one(".intro-copy").textContent.endsWith(
+      "I also DJ, so I built a mixer you can play with.",
+    ),
+  );
+  assert.deepEqual(
+    all(".paths .enter").map((b) => b.textContent.replace("→", "").trim()),
+    ["See my work", "Play the mixer"],
+  );
+  one(".work-path").click();
+  await until(() => one(".foot .try-mixer"));
+  assert.equal(one(".top .sound"), null);
+  assert.equal(one(".fx"), null);
+  assert.equal(all(".key.inspect:not([hidden])").length, 9);
+  assert.equal(all("input.key:not([hidden])").length, 0);
+  assert.deepEqual(headings, ["Work", "Projects", "Interests"]);
 
   const pointer = (el, type, x, y) =>
     el.dispatchEvent(
@@ -104,7 +133,74 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
     pads().map((el) => el.getAttribute("aria-label")),
     headings,
   );
+  assert.ok(drawn.has("GC-18"));
+  assert.equal(mixer.name, "GC-18");
+  const verifyColumns = () => {
+    const centerX = (el) =>
+      parseFloat(el.style.left) + parseFloat(el.style.width) / 2;
+    for (const kind of ["pan", "tone", "levels"]) {
+      const row = all(".key." + kind + ":not([hidden])");
+      assert.equal(row.length, pads().length);
+      row.forEach((el, i) =>
+        assert.ok(Math.abs(centerX(el) - centerX(pads()[i])) < 6),
+      );
+    }
+  };
+  verifyColumns();
+  for (const kind of ["pan", "tone", "levels"]) {
+    for (const [i, control] of all(".inspect." + kind).entries()) {
+      const [name, score] = personalMix[i][kind];
+      const label = headings[i] + ", " + name + " " + score + "%, fixed";
+      assert.equal(control.getAttribute("aria-label"), label);
+      drawn.clear();
+      if (kind === "pan") pointer(control, "pointerenter", 10, 10);
+      else if (kind === "tone") control.focus();
+      else control.click();
+      await until(
+        () => drawn.has(name.toUpperCase()) && drawn.has(score + "%"),
+      );
+      pointer(control, "pointerdown", 120, 220);
+      pointer(control, "pointermove", 120, 540);
+      pointer(control, "pointerup", 120, 540);
+      assert.equal(control.getAttribute("aria-label"), label);
+      assert.equal(one(".story"), null);
+    }
+  }
+  for (const [i, pad] of pads().entries()) {
+    drawn.clear();
+    pointer(pad, "pointerenter", 0, 0);
+    await until(
+      () =>
+        drawn.has(personalMix[i].preview.toUpperCase()) && drawn.has("OPEN"),
+    );
+  }
   const stage = one(".stage");
+  function flick() {
+    pointer(stage, "pointerdown", 100, 80);
+    pointer(stage, "pointermove", 160, 80);
+    pointer(stage, "pointerup", 160, 80);
+    pointer(stage, "lostpointercapture", 160, 80);
+  }
+  // Below the angle that hides the controls, only a throw should hide them.
+  flick();
+  await wait(75);
+  assert.equal(one(".channels").hidden, false);
+  click(".center");
+  await wait(50);
+  reduceMotion(false);
+  poses.clear();
+  flick();
+  await until(() => one(".channels").hidden && poses.size > 2);
+  pointer(stage, "pointerdown", 180, 100);
+  pointer(stage, "pointerup", 180, 100);
+  poses.clear();
+  await wait(110);
+  assert.ok(poses.size <= 1, "catching the case stops the throw");
+  flick();
+  await until(() => one(".channels").hidden);
+  click(".center");
+  await until(() => !one(".channels").hidden);
+  reduceMotion(true);
   pointer(stage, "pointerdown", 50, 80);
   pointer(stage, "pointermove", 339, 80);
   pointer(stage, "pointerup", 339, 80);
@@ -117,11 +213,6 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
   await until(() => one(".channels").hidden);
   click(".center");
   await until(() => !one(".channels").hidden);
-  const f = one(".key.levels");
-  pointer(f, "pointerdown", 120, 220);
-  pointer(f, "pointermove", 120, 540);
-  pointer(f, "lostpointercapture", 120, 540);
-  assert.equal(f.getAttribute("aria-valuetext"), "Mute");
   assert.equal(one(".story"), null);
   pads()[0].click();
   await until(() => one(".identity h1")?.textContent === "Salesforce");
@@ -154,16 +245,28 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
   await until(() => !one(".story") && !one(".channels").hidden);
   pads()[1].click();
   await until(() => one(".rack"));
-  for (const [i, p] of projects.entries()) {
+  assert.equal(one(".rack-head strong").textContent, "GC-18");
+  assert.match(one(".lcd article p").textContent, /18 was my soccer number/);
+  assert.equal(one(".project-actions a").href, mixer.url);
+  assert.equal(one('[aria-label="Select a project"]'), null);
+  assert.deepEqual(
+    all(".pads button span").map((el) => el.textContent),
+    ["Idea", "Design", "Build"],
+  );
+  for (const [i, note] of mixer.notes.entries()) {
     all(".pads button")[i].click();
-    await until(() => one("h1").textContent === p.name);
-    all(".banks button")[2].click();
-    await until(() => one("article p").textContent === p.notes[2]);
+    await until(() => one("h1").textContent === note.title);
+    assert.equal(one(".lcd article p").textContent, note.body);
   }
+  key("ArrowRight");
+  await until(() => one(".lcd h1").textContent === mixer.notes[0].title);
   key("Escape");
   await until(() => !one(".story"));
   pads()[2].click();
   await until(() => one(".platter"));
+  assert.equal(one(".chapter-no").textContent, "03 / 03");
+  assert.equal(one(".story").getAttribute("aria-label"), "Interests");
+  assert.equal(one(".interest-header h1").textContent, "Off the clock");
   const wheel = one(".platter");
   const selected = (i) =>
     one(".interest-select[aria-pressed=true] strong")?.textContent ===
@@ -245,8 +348,35 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
   assert.equal(all(".interest-row").length, 4);
   click(".back");
   await until(() => !one(".story"));
-  click(".sound");
-  await until(() => pads().length === 4);
+  drawn.clear();
+  click(".foot .try-mixer");
+  await until(
+    () => one(".fx") && pads().length === 4 && !one(".channels").hidden,
+  );
+  await until(() => drawn.has("GC-18"));
+  assert.equal(all("input.key:not([hidden])").length, 12);
+  verifyColumns();
+  assert.equal(all(".inspect:not([hidden])").length, 0);
+  assert.ok(
+    all("input.key.pan,input.key.tone").every((el) => el.value === "500"),
+  );
+  assert.equal(one("input.key.levels").value, "780");
+  const tone = one("input.key.tone");
+  pointer(tone, "pointerdown", 100, 150);
+  pointer(tone, "pointermove", 100, 62);
+  pointer(tone, "lostpointercapture", 100, 62);
+  assert.match(tone.getAttribute("aria-valuetext"), /^HP /);
+  tone.dispatchEvent(new w.MouseEvent("dblclick", { bubbles: true }));
+  assert.equal(tone.value, "500");
+  assert.equal(tone.getAttribute("aria-valuetext"), "Open");
+  const f = one("input.key.levels");
+  pointer(f, "pointerdown", 120, 220);
+  pointer(f, "pointermove", 120, 540);
+  pointer(f, "lostpointercapture", 120, 540);
+  assert.equal(f.getAttribute("aria-valuetext"), "Mute");
+
+  assert.equal(one(".try-mixer"), null);
+  assert.match(one(".sound").textContent, /Work mixer/);
   assert.equal(all(".strip input[type=file]").length, 4);
   assert.deepEqual(
     all(".strip .launch b").map((el) => el.textContent),
@@ -261,7 +391,27 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
   assert.equal(all(".credits a").length, 5);
   assert.equal(all(".strip [aria-pressed=true]").length, 0);
 
-  assert.equal(one(".key.levels").getAttribute("aria-valuetext"), "Mute");
+  const knobs = all(".fx-dial input");
+  assert.deepEqual(
+    knobs.map((el) => el.getAttribute("aria-label")),
+    ["Echo", "Room", "Drive"],
+  );
+  assert.ok(
+    knobs.every(
+      (el) =>
+        el.value === "0" &&
+        el.parentNode.style.getPropertyValue("--angle") === "0deg",
+    ),
+  );
+  for (const dial of knobs) {
+    pointer(dial, "pointerdown", 75, 150);
+    pointer(dial, "pointermove", 75, 80);
+    pointer(dial, "lostpointercapture", 75, 80);
+    await until(() => dial.value === "50");
+    assert.equal(dial.parentNode.style.getPropertyValue("--angle"), "70deg");
+    dial.dispatchEvent(new w.MouseEvent("dblclick", { bubbles: true }));
+    await until(() => dial.value === "0");
+  }
   const input = one(".send input");
   Object.getOwnPropertyDescriptor(
     w.HTMLInputElement.prototype,
@@ -272,8 +422,47 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
   click(".legend button");
   await until(() => one(".send output").textContent === "0%");
   click(".sound");
-  await until(() => pads().length === 3);
+  await until(() => one(".try-mixer") && !one(".inspect").hidden);
+  assert.equal(all("input.key:not([hidden])").length, 0);
+  drawn.clear();
+  one(".inspect.levels").click();
+  await until(
+    () => drawn.has("INFLUENCE") && drawn.has(personalMix[0].levels[1] + "%"),
+  );
+  assert.ok(drawn.has("GC-18"));
+  assert.equal(pads().length, 3);
+  verifyColumns();
+  pads()[1].click();
+  await until(() => one(".project-actions button"));
+  click(".project-actions button");
+  await until(
+    () => !one(".story") && one(".fx") && !one("input.key.levels").hidden,
+  );
+  assert.equal(one(".pause"), null);
+  assert.equal(one("input.key.levels").getAttribute("aria-valuetext"), "Mute");
   click(".home");
-  await until(() => one(".enter"));
+  await until(() => one(".play-path"));
+  click(".play-path");
+  await until(
+    () => one(".fx") && pads().length === 4 && !one(".channels").hidden,
+  );
+  assert.ok(
+    all(".key.pad").every(
+      (el, i) =>
+        el.getAttribute("aria-label") === "Play or pause channel " + (i + 1),
+    ),
+  );
+  assert.ok(
+    all("input.key.pan,input.key.tone").every((el) => el.value === "500"),
+  );
+  assert.ok(all(".fx-dial input").every((el) => el.value === "0"));
+  key("Escape");
+  await until(() => one(".try-mixer") && pads().length === 3);
+  assert.deepEqual(
+    pads().map((el) => el.getAttribute("aria-label")),
+    headings,
+  );
+  click(".home");
+  await until(() => one(".work-path"));
   assert.deepEqual(errors, []);
 });

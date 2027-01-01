@@ -1,8 +1,15 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { headings } from "../portfolio.js";
-import { graphite, nearWhite, smooth, two } from "./math.js";
-import { drawDisplay } from "./display.js";
+import { headings, mixer } from "../portfolio.js";
+import {
+  channelWidth,
+  channelX,
+  graphite,
+  nearWhite,
+  smooth,
+  two,
+} from "./math.js";
+import { drawDisplay, drawPadLabel } from "./display.js";
 export function hardware(canvas, black) {
   const gl = canvas.getContext("webgl2", {
     alpha: true,
@@ -75,29 +82,18 @@ export function hardware(canvas, black) {
     parent.add(o);
     return o;
   };
-  const ledLabel = (p, x, y, z, w, h, lines, color, size) => {
+  const padLabel = (pad, width, label, accent) => {
+    const height = 33;
     const t = textured(
-      Math.ceil(w * 3),
-      Math.ceil(h * 3),
+      Math.ceil(width * 3),
+      height * 3,
       (c) => {
         c.scale(3, 3);
-        c.fillStyle = color;
-        c.textAlign = "center";
-        c.textBaseline = "middle";
-        c.font =
-          "600 " + size + 'px "Familjen Grotesk Variable", Arial, sans-serif';
-        lines.forEach((s, i) =>
-          c.fillText(
-            s,
-            w / 2,
-            h / 2 + (i - (lines.length - 1) / 2) * size * 1.02,
-            w - 4,
-          ),
-        );
+        drawPadLabel(c, width / 2, height / 2, width - 4, label, accent);
       },
       false,
     );
-    return plane(p, x, y, z, w, h, t.m);
+    return plane(pad, 0, -4, 12.85, width, height, t.m);
   };
   const keyLight = new T.DirectionalLight(0xfff9ee, 2.38);
   keyLight.position.set(-440, 530, 710);
@@ -164,23 +160,6 @@ export function hardware(canvas, black) {
   const rear = group(rig, 0, 0, -44.5);
   rear.rotation.y = Math.PI;
   box(rear, 0, 0, 0, 412, 442, 3, 12, seam);
-  const badge = textured(760, 456, (c) => {
-    c.fillStyle = "#25262a";
-    c.fillRect(0, 0, 760, 456);
-    c.fillStyle = "#deddda";
-    c.font = 'bold 108px "Familjen Grotesk Variable", sans-serif';
-    c.fillText("GC–04", 44, 132);
-    c.font = "26px monospace";
-    c.fillText("FOUR CHANNEL MIXER", 48, 190);
-    c.fillStyle = "#96979b";
-    c.fillText("Designed by Gustavo Chavez", 48, 313);
-    c.fillText("Austin, Texas   /   Nº 0001", 48, 364);
-    inks.forEach((color, i) => {
-      c.fillStyle = color;
-      c.fillRect(530 + 36 * i, 68, 24, 60);
-    });
-  });
-  plane(rear, 0, 0, 1.7, 260, 156, badge.m);
   for (const sign of [-1, 1]) {
     for (let i = -7; i <= 7; i++)
       box(rear, i * 14, sign * 146, 1.6, 5, 39, 1.5, 0.74, groove, false);
@@ -189,95 +168,12 @@ export function hardware(canvas, black) {
       cyl(rear, side * 175, sign * 188, 7, 7, 1.1, resin);
     }
   }
-  const face = textured(1284, 1380, (c) => {
-    c.scale(3, 3);
-    c.translate(-6, -6);
-    c.fillStyle = black ? "#363940" : "#e9e8e1";
-    c.fillRect(6, 6, 428, 460);
-    for (let j = 8; j < 465; j += 1.4) {
-      c.fillStyle = "rgba(0,0,0," + (0.013 + 0.012 * Math.sin(j * 9)) + ")";
-      c.fillRect(6, j, 428, 0.5);
-    }
-    const fg = black ? "#eaebee" : "#272a2d";
-    const stamp = (s, x, y, size, bold = 600) => {
-      c.font =
-        bold + " " + size + 'px "Familjen Grotesk Variable",Arial,sans-serif';
-      c.fillStyle = fg;
-      c.fillText(s, x, y);
-    };
-    const line = (x, y, u, v, w, col) => {
-      c.beginPath();
-      c.moveTo(x, y);
-      c.lineTo(u, v);
-      c.lineWidth = w;
-      c.strokeStyle = col;
-      c.stroke();
-    };
-    const disk = (x, y, r, col) => {
-      c.beginPath();
-      c.arc(x, y, r, 0, 6.284);
-      c.fillStyle = col;
-      c.fill();
-    };
-    stamp("GC–04", 26, 42, 24, 700);
-    stamp("MIX", 28, 61, 12);
-    for (let i = 0; i < 6; i++) disk(80 + i * 5, 57, 1.35, fg);
-    for (let i = 0; i < 6; i++)
-      for (let j = 0; j < 6; j++) {
-        const x = 362 + i * 8.5,
-          y = 29 + j * 8;
-        disk(x, y + 1, 2.9, black ? "#666975" : "#fcfcf9");
-        disk(x, y, 2.65, "#111217");
-      }
-    for (let i = 0; i < 4; i++) {
-      const x = 64 + i * 104;
-      const ao = (y, r) => {
-        const g = c.createRadialGradient(x, y, r * 0.65, x, y, r * 1.5);
-        g.addColorStop(0, "#0009");
-        g.addColorStop(1, "#0000");
-        disk(x, y, r * 1.5, g);
-      };
-      ao(132, 29);
-      ao(204, 21);
-      for (let k = 0; k <= 20; k++) {
-        const th = -2.54 + k * 0.254,
-          s = Math.sin(th),
-          co = Math.cos(th);
-        const a = k % 5 ? 38 : 41;
-        line(
-          x + s * 34,
-          132 - co * 34,
-          x + s * a,
-          132 - co * a,
-          k % 5 ? 0.97 : 1.8,
-          fg,
-        );
-      }
-      stamp(two(i + 1), x - 42, 226, 11);
-      line(x - 5, 303, x - 5, 308, 1, fg);
-      for (let k = 0; k <= 16; k++) {
-        const y = 243 + k * 7.6;
-        line(x - 11, y, x - (k % 4 ? 19 : 27), y, k % 4 ? 0.86 : 1.6, fg);
-      }
-      line(x + 41, 237, x + 41, 373, 0.7, black ? "#62646b" : "#b6b6b0");
-    }
-  });
-  const skin = material(0xffffff, 0.16, 0.55);
-  skin.map = face.texture;
-  plane(rig, 0, 0, 0.04, 428, 460, skin);
   for (const x of [-203, 203])
     for (const y of [-219, 219]) {
       cyl(rig, x, y, 0.73, 4.8, 1.22, seam, 20);
       cyl(rig, x, y, 1.33, 3.9, 1.2, chrome, 24);
       box(rig, x, y, 2, 5.4, 0.9, 0.43, 0.16, seam).rotation.z = 0.66;
     }
-  for (let i = 0; i < 4; i++) {
-    const port = group(rig, -167 + 38 * i, -233.5, -28);
-    port.rotation.x = Math.PI / 2;
-    cyl(port, 0, 0, 1, 10, 4, groove);
-    cyl(port, 0, 0, 3, 8.6, 3, chrome);
-    cyl(port, 0, 0, 5, 5.65, 1.7, groove);
-  }
   const side = group(rig, 102, -233.6, -28);
   side.rotation.x = Math.PI / 2;
   box(side, 0, 0, 0, 45, 12, 5, 2, groove);
@@ -349,16 +245,16 @@ export function hardware(canvas, black) {
     return p;
   }
   const lanes = inks.map((tone, i) => {
-    const x = -156 + i * 104;
-    const top = makeKnob(rig, x, 104, 27, 33, tone, i);
-    const low = makeKnob(rig, x, 34, 19.8, 24, black ? 0x51545d : 0x383a3e, 5);
-    const status = cyl(rig, x + 32, 14, 1.1, 3.35, 2.3, electric[i], 24);
-    box(rig, x, -70, 0.6, 11, 137, 2, 1, seam);
-    box(rig, x, -70, 1.3, 7.1, 134, 2, 1, groove);
+    const lane = group(rig, 0, 0, 0);
+    const top = makeKnob(lane, 0, 104, 27, 33, tone, i);
+    const low = makeKnob(lane, 0, 34, 19.8, 24, black ? 0x51545d : 0x383a3e, 5);
+    const status = cyl(lane, 32, 14, 1.1, 3.35, 2.3, electric[i], 24);
+    box(lane, 0, -70, 0.6, 11, 137, 2, 1, seam);
+    box(lane, 0, -70, 1.3, 7.1, 134, 2, 1, groove);
     const lights = Array.from({ length: 16 }, (_, k) =>
-      box(rig, x + 28, -130 + k * 7.95, 1.26, 7.7, 4.65, 1.7, 0.7, seam, false),
+      box(lane, 28, -130 + k * 7.95, 1.26, 7.7, 4.65, 1.7, 0.7, seam, false),
     );
-    const slider = group(rig, x, -120, 2);
+    const slider = group(lane, 0, -120, 2);
     box(slider, 0, 0, 6, 50, 26, 13, 3, resin);
     box(slider, 0, 0, 12, 49, 24, 5, 2, material(0x343638, 0.18, 0.34));
     for (const off of [-9, -5, 5, 9])
@@ -375,48 +271,137 @@ export function hardware(canvas, black) {
       flat(0xf4f4f2),
       false,
     );
-    return { status, slider, mark, top, low, lights };
+    return { lane, status, slider, mark, top, low, lights };
   });
-  function row(count) {
+  function printPanel(parent, count) {
+    const model = mixer.name;
+    const badge = textured(760, 456, (c) => {
+      c.fillStyle = "#25262a";
+      c.fillRect(0, 0, 760, 456);
+      c.fillStyle = "#deddda";
+      c.font = 'bold 108px "Familjen Grotesk Variable", sans-serif';
+      c.fillText(model, 44, 132);
+      c.font = "26px monospace";
+      c.fillText(
+        count === 3 ? "THREE CHANNEL MIXER" : "FOUR CHANNEL MIXER",
+        48,
+        190,
+      );
+      c.fillStyle = "#96979b";
+      c.fillText("Designed by Gustavo Chavez", 48, 313);
+      c.fillText("Austin, Texas   /   Nº 0001", 48, 364);
+      inks.slice(0, count).forEach((color, i) => {
+        c.fillStyle = color;
+        c.fillRect(530 + 36 * i, 68, 24, 60);
+      });
+    });
+    plane(parent, 0, 0, -46.2, 260, 156, badge.m).rotation.y = Math.PI;
+    const face = textured(1284, 1380, (c) => {
+      c.scale(3, 3);
+      c.translate(-6, -6);
+      c.fillStyle = black ? "#363940" : "#e9e8e1";
+      c.fillRect(6, 6, 428, 460);
+      for (let j = 8; j < 465; j += 1.4) {
+        c.fillStyle = "rgba(0,0,0," + (0.013 + 0.012 * Math.sin(j * 9)) + ")";
+        c.fillRect(6, j, 428, 0.5);
+      }
+      const fg = black ? "#eaebee" : "#272a2d";
+      const stamp = (s, x, y, size, bold = 600) => {
+        c.font =
+          bold + " " + size + 'px "Familjen Grotesk Variable",Arial,sans-serif';
+        c.fillStyle = fg;
+        c.fillText(s, x, y);
+      };
+      const line = (x, y, u, v, w, col) => {
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(u, v);
+        c.lineWidth = w;
+        c.strokeStyle = col;
+        c.stroke();
+      };
+      const disk = (x, y, r, col) => {
+        c.beginPath();
+        c.arc(x, y, r, 0, 6.284);
+        c.fillStyle = col;
+        c.fill();
+      };
+      stamp(model, 26, 42, 24, 700);
+      stamp("MIX", 28, 61, 12);
+      for (let i = 0; i < 6; i++) disk(80 + i * 5, 57, 1.35, fg);
+      for (let i = 0; i < 6; i++)
+        for (let j = 0; j < 6; j++) {
+          const x = 362 + i * 8.5,
+            y = 29 + j * 8;
+          disk(x, y + 1, 2.9, black ? "#666975" : "#fcfcf9");
+          disk(x, y, 2.65, "#111217");
+        }
+      for (let i = 0; i < count; i++) {
+        const x = channelX(i, count);
+        const ao = (y, r) => {
+          const g = c.createRadialGradient(x, y, r * 0.65, x, y, r * 1.5);
+          g.addColorStop(0, "#0009");
+          g.addColorStop(1, "#0000");
+          disk(x, y, r * 1.5, g);
+        };
+        ao(132, 29);
+        ao(204, 21);
+        for (let k = 0; k <= 20; k++) {
+          const th = -2.54 + k * 0.254,
+            s = Math.sin(th),
+            co = Math.cos(th);
+          const a = k % 5 ? 38 : 41;
+          line(
+            x + s * 34,
+            132 - co * 34,
+            x + s * a,
+            132 - co * a,
+            k % 5 ? 0.97 : 1.8,
+            fg,
+          );
+        }
+        stamp(two(i + 1), x - 42, 226, 11);
+        line(x - 5, 303, x - 5, 308, 1, fg);
+        for (let k = 0; k <= 16; k++) {
+          const y = 243 + k * 7.6;
+          line(x - 11, y, x - (k % 4 ? 19 : 27), y, k % 4 ? 0.86 : 1.6, fg);
+        }
+        line(x + 41, 237, x + 41, 373, 0.7, black ? "#62646b" : "#b6b6b0");
+      }
+    });
+    const skin = material(0xffffff, 0.16, 0.55);
+    skin.map = face.texture;
+    plane(parent, 0, 0, 0.04, 428, 460, skin);
+    for (let i = 0; i < count; i++) {
+      const port = group(parent, -167 + 38 * i, -233.5, -28);
+      port.rotation.x = Math.PI / 2;
+      cyl(port, 0, 0, 1, 10, 4, groove);
+      cyl(port, 0, 0, 3, 8.6, 3, chrome);
+      cyl(port, 0, 0, 5, 5.65, 1.7, groove);
+    }
+  }
+  function panel(deck) {
+    const count = deck ? inks.length : headings.length;
     const parent = group(rig, 0, 0, 0);
-    const span = 414 / count;
+    printPanel(parent, count);
+    const span = channelWidth(count);
     const pads = Array.from({ length: count }, (_, i) => {
-      const x = span * (i - (count - 1) / 2);
+      const x = channelX(i, count) - 220;
       const pad = group(parent, x, -182, 2);
       box(parent, x, -182, 1.2, span - 8, 64, 3.3, 1.6, groove);
       const key = box(pad, 0, 0, 6, span - 13, 59, 13, 4, cap);
       box(pad, 0, 19, 12.84, 23, 3.5, 1.3, 0.58, electric[i], false);
-      const label = ledLabel(
-        pad,
-        0,
-        -4,
-        12.85,
-        span - 21,
-        33,
-        [count === 3 ? headings[i] : "▶  " + two(i + 1)],
-        "#ffffff",
-        count === 3 ? 18.7 : 16.5,
-      );
-      const pause =
-        count === 4
-          ? ledLabel(
-              pad,
-              0,
-              -4,
-              12.85,
-              span - 21,
-              33,
-              ["Ⅱ  " + two(i + 1)],
-              "#ffffff",
-              16.5,
-            )
-          : null;
+      const width = span - 21;
+      const label = deck
+        ? padLabel(pad, width, "▶  " + two(i + 1))
+        : padLabel(pad, width, headings[i], inks[i]);
+      const pause = deck ? padLabel(pad, width, "Ⅱ  " + two(i + 1)) : null;
       return { key, pad, label, pause };
     });
     return { parent, pads };
   }
-  const sectionRow = row(3),
-    playerRow = row(4);
+  const workPanel = panel(false),
+    audioPanel = panel(true);
   const green = flat(0x9ff9b8),
     orange = flat(0xff7943),
     gold = flat(0xfbef82),
@@ -444,11 +429,11 @@ export function hardware(canvas, black) {
     softShadow.visible = floor.visible = faceOn > 0.55;
     floor.material.opacity = 0.42 * smooth((faceOn - 0.55) / 0.36);
     shadow.m.opacity = 0.93 * smooth((faceOn - 0.55) / 0.36);
-    sectionRow.parent.visible = !state.deck;
-    playerRow.parent.visible = !!state.deck;
+    workPanel.parent.visible = !state.deck;
+    audioPanel.parent.visible = !!state.deck;
     for (const [i, obj] of (state.deck
-      ? playerRow
-      : sectionRow
+      ? audioPanel
+      : workPanel
     ).pads.entries()) {
       const active = !!(state.deck && state.status?.[i]);
       obj.pad.position.z =
@@ -459,11 +444,13 @@ export function hardware(canvas, black) {
       obj.label.visible = !active;
       if (obj.pause) obj.pause.visible = active;
     }
-    for (let i = 0; i < 4; i++) {
-      const v = lanes[i],
-        value = levels[i],
+    for (const [i, v] of lanes.entries()) {
+      v.lane.visible = i < levels.length;
+      if (!v.lane.visible) continue;
+      v.lane.position.x = channelX(i, levels.length) - 220;
+      const value = levels[i],
         settle = 1 - smooth((t - 0.12 - i * 0.066) / 0.65);
-      v.top.rotation.z = 2.42 - 4.84 * state.pan[i] + settle * 2;
+      v.top.rotation.z = 2.42 - 4.84 * state.pan[i];
       v.top.position.z = 3.4 + settle * 84;
       v.low.position.z = 3.4 + settle * 52;
       v.low.rotation.z = 2.42 - 4.84 * state.tone[i];

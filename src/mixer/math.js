@@ -6,11 +6,62 @@ export const smooth = (t) => {
 };
 export const two = (x) => String(x).padStart(2, "0");
 
-export const graphite = ["#4e86fa", "#ff6939", "#50c9a4", "#f0c24b"];
+// Draw the controls and place their hit areas in the same 440-unit panel.
+export const channelWidth = (count) => 414 / count;
+export const channelX = (i, count) => 13 + (i + 0.5) * channelWidth(count);
+
+export const graphite = ["#4e86fa", "#ff6939", "#49c982", "#f0c24b"];
 export const nearWhite = ["#3160ee", "#f05b2c", "#35ac90", "#e1af21"];
 
 // Orientations are continuous while dragging. Wrap only to choose the shortest way home.
 export const nearestTurn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// Estimate release velocity over the last 80 ms, including any pause at the end.
+// Keep one sample before the window for slow or irregular pointer events.
+const sampleWindow = 80;
+export function sampleRotation(samples, { spin, lift }, time) {
+  samples.push({ spin, lift, time });
+  while (samples.length > 2 && samples[1].time <= time - sampleWindow)
+    samples.shift();
+}
+
+const decayTime = 0.42; // seconds
+export function releaseRotation(samples, start) {
+  if (samples.length < 2) return null;
+  const [first, second] = samples;
+  const last = samples.at(-1);
+  const from = Math.max(first.time, last.time - sampleWindow);
+  const fraction = (from - first.time) / Math.max(1, second.time - first.time);
+  const dx = last.spin - blend(first.spin, second.spin, fraction);
+  const dy = last.lift - blend(first.lift, second.lift, fraction);
+  const distance = Math.hypot(dx, dy);
+  if (distance < 0.06) return null;
+  const speed = (distance * 1000) / Math.max(12, last.time - from);
+  // Ease into a throw above normal positioning speed and cap fast swipes.
+  const impulse = Math.min(speed, 24) * smooth((speed - 2.2) / 3);
+  if (impulse <= 0.2) return null;
+  return {
+    start,
+    spin: last.spin,
+    lift: last.lift,
+    yawRate: (dx * impulse) / distance,
+    pitchRate: (dy * impulse) / distance,
+    duration: decayTime * Math.log(impulse / 0.2),
+  };
+}
+
+// Integrate exponential drag from release time. A dropped frame or a 120 Hz
+// display changes the number of samples, never the distance of the throw.
+export function rotationAt(throwState, time) {
+  const { start, spin, lift, yawRate, pitchRate, duration } = throwState;
+  const seconds = clip((time - start) / 1000, 0, duration);
+  const travel = -decayTime * Math.expm1(-seconds / decayTime);
+  return {
+    spin: spin + yawRate * travel,
+    lift: lift + pitchRate * travel,
+    done: seconds >= duration,
+  };
+}
+
 export function dimensions(w, h, s) {
   const reveal = smooth(s.elapsed / 1.2);
   const pitch = 0.115 + (s.lift || 0) + 0.075 * (1 - reveal);

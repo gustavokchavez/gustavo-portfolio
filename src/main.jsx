@@ -7,6 +7,7 @@ import { bpm, records, sourceLink } from "./mixer/library.js";
 import { MixerAudio } from "./mixer/audio.js";
 import { mountScene } from "./mixer/scene.js";
 import { two, graphite } from "./mixer/math.js";
+import { EffectKnob } from "./components/EffectKnob.jsx";
 import "@fontsource-variable/familjen-grotesk/wght.css";
 import "@fontsource/fragment-mono/latin-400.css";
 import { Work, Projects, Interests } from "./components/Stories.jsx";
@@ -26,10 +27,10 @@ function Greeting({ enter }) {
               text={intro.heading}
               trigger="load"
               animateBy="letters"
-              delay={65}
+              delay={32}
               blur={12}
               distance={32}
-              stepDuration={0.48}
+              stepDuration={0.24}
             />
           )}
         </div>
@@ -40,9 +41,23 @@ function Greeting({ enter }) {
         <br />
         {intro.lines[1]}
       </p>
-      <button className="enter" onClick={enter}>
-        <b aria-hidden="true">↓</b>Explore the mixer
-      </button>
+      <div className="paths">
+        <button className="enter work-path" onClick={() => enter("work")}>
+          See my work <span aria-hidden="true">→</span>
+        </button>
+        <button className="enter play-path" onClick={() => enter("play")}>
+          <svg
+            aria-hidden="true"
+            width="15"
+            height="16"
+            viewBox="0 0 15 16"
+            fill="currentColor"
+          >
+            <path d="M2 1.8a1 1 0 0 1 1.5-.87l10.3 6.2a1 1 0 0 1 0 1.74l-10.3 6.2A1 1 0 0 1 2 14.2z" />
+          </svg>
+          Play the mixer
+        </button>
+      </div>
     </section>
   );
 }
@@ -133,23 +148,19 @@ function Performance({ audio, update, play }) {
           Reset FX
         </button>
       </div>
-      {["Echo", "Room", "Drive"].map((label, i) => (
-        <label key={label} className="send">
-          {label}
-          <input
-            type="range"
-            min="0"
-            max="100"
-            value={Math.round(audio.fx[i] * 100)}
-            aria-label={label}
-            onChange={(e) => {
-              audio.effect(i, Number(e.target.value) / 100);
+      <div className="effects">
+        {["Echo", "Room", "Drive"].map((label, i) => (
+          <EffectKnob
+            key={label}
+            label={label}
+            value={audio.fx[i]}
+            onChange={(value) => {
+              audio.effect(i, value);
               update();
             }}
           />
-          <output>{Math.round(audio.fx[i] * 100)}%</output>
-        </label>
-      ))}
+        ))}
+      </div>
       <p>
         Tap a track or its pad to play. The included loops stay in sync. Your
         own files play at their original speed and stay on this device.
@@ -173,7 +184,8 @@ function Performance({ audio, update, play }) {
   );
 }
 
-function Mixer({ home }) {
+function Mixer({ home, initialDeck }) {
+  const reduce = useReducedMotion();
   const root = useRef(null),
     scene = useRef(null),
     trigger = useRef(null),
@@ -182,7 +194,7 @@ function Mixer({ home }) {
   const [ready, setReady] = useState(false);
   const [bank, select] = useState(-1);
   const [status, readout] = useState("");
-  const [deck, setDeck] = useState(false);
+  const [deck, setDeck] = useState(initialDeck);
   const [rotate, turn] = useState(false);
   const [error, setError] = useState("");
   const [, redraw] = useState(0);
@@ -220,6 +232,13 @@ function Mixer({ home }) {
     update();
     setDeck((v) => !v);
   }
+  function playFromProject() {
+    select(-1);
+    changeDeck();
+    requestAnimationFrame(() =>
+      root.current?.querySelector(".key.pad")?.focus({ preventScroll: true }),
+    );
+  }
   function close() {
     select(-1);
     requestAnimationFrame(() =>
@@ -256,7 +275,7 @@ function Mixer({ home }) {
     back.current?.focus({ preventScroll: true });
     const timeout = setTimeout(
       () => scene.current?.mode(deck, rotate, true),
-      650,
+      220,
     );
     return () => clearTimeout(timeout);
   }, [deck, rotate, opened]);
@@ -266,7 +285,6 @@ function Mixer({ home }) {
         if (opened) close();
         else if (deck) changeDeck();
         else if (rotate) center();
-        else if (!ready) scene.current.skip();
         else home();
       }
       if (
@@ -323,19 +341,14 @@ function Mixer({ home }) {
           </button>
           <div>
             {pause}
-            {ready ? (
-              <button
-                className="sound"
-                aria-pressed={deck}
-                onClick={changeDeck}
-              >
-                {deck ? "← Portfolio" : "Mix + FX"}
-                {!deck && <span aria-hidden="true">↗</span>}
+            {deck ? (
+              <button className="sound" onClick={changeDeck}>
+                ← Work mixer
               </button>
             ) : (
-              <button className="skip" onClick={() => scene.current?.skip()}>
-                Skip intro
-              </button>
+              <span className="work-mode micro">
+                {rotate ? (reduce ? "Rotate" : "Flick to spin") : "Work mixer"}
+              </span>
             )}
           </div>
         </header>
@@ -343,14 +356,20 @@ function Mixer({ home }) {
           <div
             className="instrument"
             ref={root}
-            aria-label="Four-channel mixer"
+            aria-label={
+              deck ? "Four-channel audio mixer" : "Three-channel work mixer"
+            }
             role="group"
           >
             <div className="stage" />
             <div
               role="group"
               className="channels"
-              aria-label="Pads and audio controls"
+              aria-label={
+                deck
+                  ? "Pads and audio controls"
+                  : "Portfolio pads and fixed settings"
+              }
               hidden={!ready}
             />
           </div>
@@ -367,15 +386,26 @@ function Mixer({ home }) {
                 {rotate ? "✓ Done" : "↻ Rotate"}
               </button>
             )}
-            <div className={status ? "readout" : ""}>
-              {status ||
-                error ||
-                (deck
-                  ? "Play a channel with its numbered pad."
-                  : rotate
-                    ? "Drag anywhere on the mixer."
-                    : "Press a pad to explore. Drag the case to spin.")}
-            </div>
+            {deck ? (
+              <div className={status ? "readout" : ""} role="status">
+                {error || status || "Play a channel with its numbered pad."}
+              </div>
+            ) : (
+              <button className="try-mixer" onClick={changeDeck}>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 20 20"
+                  width="18"
+                  height="18"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                >
+                  <path d="M2 8v4m4-8v12m4-14v16m4-12v8m4-6v4" />
+                </svg>
+                Now mix it yourself
+              </button>
+            )}
             {!deck && (
               <button
                 className="center"
@@ -397,11 +427,13 @@ function Mixer({ home }) {
             </button>
             <div>
               {pause}
-              <span className="chapter-no">{two(bank + 1)} / 03</span>{" "}
+              <span className="chapter-no">
+                {two(bank + 1)} / {two(headings.length)}
+              </span>{" "}
               <b>{headings[bank]}</b>
             </div>
           </header>
-          <Current />
+          <Current onPlay={playFromProject} />
         </section>
       )}
     </div>
@@ -410,20 +442,11 @@ function Mixer({ home }) {
 
 function App() {
   const [mode, setMode] = useState("intro");
-  const reduce = useReducedMotion();
-  function enter() {
-    if (mode === "intro") setMode(reduce ? "mixer" : "leaving");
-  }
-  useEffect(() => {
-    if (mode !== "leaving") return;
-    const timer = setTimeout(() => setMode("mixer"), 540);
-    return () => clearTimeout(timer);
-  }, [mode]);
-  return mode === "mixer" ? (
-    <Mixer home={() => setMode("intro")} />
+  return mode !== "intro" ? (
+    <Mixer initialDeck={mode === "play"} home={() => setMode("intro")} />
   ) : (
-    <div className={"player graphite " + mode}>
-      <Greeting enter={enter} />
+    <div className="player graphite">
+      <Greeting enter={setMode} />
     </div>
   );
 }

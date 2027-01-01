@@ -1,9 +1,20 @@
-import { headings } from "../portfolio.js";
-import { graphite, nearWhite, smooth, clip, two, blend } from "./math.js";
-import { drawDisplay } from "./display.js";
+import { headings, mixer } from "../portfolio.js";
+import {
+  channelWidth,
+  channelX,
+  graphite,
+  nearWhite,
+  smooth,
+  clip,
+  two,
+  blend,
+} from "./math.js";
+import { drawDisplay, drawPadLabel } from "./display.js";
 export function backup(c, w, h, dp, state, black, pose) {
   const accents = black ? graphite : nearWhite;
   const { elapsed, hot, levels, engage, pressed } = state;
+  const count = levels.length;
+  const model = mixer.name;
   const small = w <= 670,
     pi = Math.PI;
   const at = (start, dur) => smooth((elapsed - start) / dur);
@@ -183,7 +194,7 @@ export function backup(c, w, h, dp, state, black, pose) {
     for (const y of [80, 366])
       for (let i = 0; i < 15; i++) rect(118 + i * 14, y, 5, 32, 2, "#0b0b0e");
     rect(90, 158, 260, 156, 4, "#292a30");
-    textAt("GC–04", 112, 205, 38, 650, "#eee", "left");
+    textAt(model, 112, 205, 38, 650, "#eee", "left");
     textAt(
       "Designed by Gustavo Chavez",
       112,
@@ -204,7 +215,9 @@ export function backup(c, w, h, dp, state, black, pose) {
       "left",
       mono,
     );
-    accents.forEach((color, i) => rect(277 + i * 13, 189, 9, 22, 1, color));
+    accents
+      .slice(0, count)
+      .forEach((color, i) => rect(277 + i * 13, 189, 9, 22, 1, color));
     up();
     c.setTransform(dp, 0, 0, dp, 0, 0);
     return pose.project;
@@ -242,7 +255,7 @@ export function backup(c, w, h, dp, state, black, pose) {
       stroke(sx - 2.3, sy + 2.3, sx + 2.3, sy - 2.3, 1.15, "#5a5b57");
     }
   textAt(
-    "GC–04",
+    model,
     29,
     40,
     24,
@@ -397,30 +410,21 @@ export function backup(c, w, h, dp, state, black, pose) {
     );
     c.restore();
   }
-  for (let i = 0; i < 4; i++) {
-    const x = 64 + i * 104,
+  for (let i = 0; i < count; i++) {
+    const x = channelX(i, count),
       selected = state.status?.[i] || (state.control && hot === i),
       level = levels[i],
       lit = engage[i];
     const turnOn = at(0.42 + i * 0.138, 0.65);
     const off = 1 - turnOn;
     const ph = -2.35 + 4.7 * state.pan[i];
-    knob(
-      x,
-      131,
-      27,
-      30 + off * (i ? 23 : 0),
-      ph + off * (i ? 1.2 : -1.85),
-      accents[i],
-      true,
-      lit,
-    );
+    knob(x, 131, 27, 30 + off * (i ? 23 : 0), ph, accents[i], true, lit);
     knob(
       x,
       202,
       19.7,
       22 + off * 12,
-      -2.35 + (1 - off) * 4.7 * state.tone[i],
+      -2.35 + 4.7 * state.tone[i],
       "#303234",
       false,
       lit,
@@ -508,10 +512,9 @@ export function backup(c, w, h, dp, state, black, pose) {
       stroke(x - 20, v + p, x + 20, v + p, 1, "#15161780");
     up();
   }
-  const n = state.deck ? 4 : 3,
-    span = 414 / n;
-  for (let i = 0; i < n; i++) {
-    const x = 220 + (i - (n - 1) / 2) * span,
+  const span = channelWidth(count);
+  for (let i = 0; i < count; i++) {
+    const x = channelX(i, count),
       w = span - 13,
       lit = state.control ? 0 : engage[i],
       active = state.deck && state.status?.[i];
@@ -528,17 +531,10 @@ export function backup(c, w, h, dp, state, black, pose) {
       gradient(x, 390, x, 448, active ? "#505462" : "#373940", "#22242a"),
     );
     rect(x - 11, 396, 22, 3.7, 1.7, accents[i]);
-    textAt(
-      state.deck ? (active ? "Ⅱ  " : "▶  ") + two(i + 1) : headings[i],
-      x,
-      422,
-      n === 3 ? 18.7 : 16,
-      600,
-      "#fff",
-      "center",
-      '"Familjen Grotesk Variable",Arial,sans-serif',
-      w - 10,
-    );
+    const label = state.deck
+      ? (active ? "Ⅱ  " : "▶  ") + two(i + 1)
+      : headings[i];
+    drawPadLabel(c, x, 422, w - 12, label, state.deck ? undefined : accents[i]);
     up();
   }
   c.setTransform(dp, 0, 0, dp, 0, 0);
