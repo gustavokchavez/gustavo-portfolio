@@ -135,6 +135,7 @@ function photo(name, alt, focus = "50%") {
 export const interests = [
   {
     label: "DJing",
+    color: "#5097ff",
     body: "Currently listening to indie dance and tech house.",
     stamp: "DJ",
     link: {
@@ -195,7 +196,8 @@ export const interests = [
   },
   {
     label: "Soccer",
-    body: "Liverpool FC",
+    color: "#ff444b",
+    body: "Lifelong Liverpool fan, played club soccer at UT Austin.",
     stamp: "LFC",
     photos: [
       photo(
@@ -206,29 +208,8 @@ export const interests = [
     ],
   },
   {
-    label: "Texas football",
-    body: "UT Austin alum and Longhorns season ticket holder.",
-    stamp: "UT",
-    photos: [
-      photo(
-        "texas-under-the-lights",
-        "Fans raise their horns as the Longhorns line up under the stadium lights.",
-        "86%",
-      ),
-      photo(
-        "texas-field",
-        "Fans in burnt orange fill the field at Darrell K Royal–Texas Memorial Stadium.",
-        "56%",
-      ),
-      photo(
-        "texas-graduation",
-        "Seven graduates in stoles line up on the football field in an empty stadium.",
-        "70%",
-      ),
-    ],
-  },
-  {
     label: "Running",
+    color: "#49c982",
     body: "Training for my first marathon in Los Angeles on March 7, 2027.",
     stamp: "26.2",
     link: { name: "Strava", url: "https://www.strava.com/athletes/128219477" },
@@ -253,6 +234,29 @@ export const interests = [
         "austin-skyline",
         "Downtown Austin and the bridge reflected in Lady Bird Lake.",
         "75%",
+      ),
+    ],
+  },
+  {
+    label: "Texas Athletics",
+    color: "#bf5700",
+    body: "UT Austin alum and Longhorns season ticket holder.",
+    stamp: "UT",
+    photos: [
+      photo(
+        "texas-under-the-lights",
+        "Fans raise their horns as the Longhorns line up under the stadium lights.",
+        "86%",
+      ),
+      photo(
+        "texas-field",
+        "Fans in burnt orange fill the field at Darrell K Royal–Texas Memorial Stadium.",
+        "56%",
+      ),
+      photo(
+        "texas-graduation",
+        "Seven graduates in stoles line up on the football field in an empty stadium.",
+        "70%",
       ),
     ],
   },

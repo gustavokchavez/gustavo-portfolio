@@ -268,10 +268,24 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
   assert.equal(one(".story").getAttribute("aria-label"), "Interests");
   assert.equal(one(".interest-header h1").textContent, "Off the clock");
   const wheel = one(".platter");
+  assert.deepEqual(
+    all(".interest-row").map((row) => [
+      row.querySelector("strong").textContent,
+      row.style.getPropertyValue("--accent"),
+    ]),
+    [
+      ["DJing", "#5097ff"],
+      ["Soccer", "#ff444b"],
+      ["Running", "#49c982"],
+      ["Texas Athletics", "#bf5700"],
+    ],
+  );
   const selected = (i) =>
     one(".interest-select[aria-pressed=true] strong")?.textContent ===
       interests[i].label &&
     wheel.getAttribute("aria-valuetext") === interests[i].label &&
+    one(".interests-view").style.getPropertyValue("--accent") ===
+      interests[i].color &&
     one(".platter .label b").textContent === interests[i].stamp;
   assert.deepEqual(
     all(".interest-fact > span").map((el) => el.textContent),
@@ -325,7 +339,7 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
       viewerKey("Escape");
     }
     await until(() => !one(".photo-viewer[open]") && !one(".photo-stage"));
-    assert.ok(selected(0), "Gallery controls leave the record in place");
+    assert.ok(selected(0), "Gallery controls leave the jogwheel in place");
   }
   pointer(wheel, "pointerdown", 335, 422);
   pointer(wheel, "pointermove", 195, 562);

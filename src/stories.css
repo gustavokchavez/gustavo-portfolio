@@ -454,6 +454,10 @@
   --accent: #49c982;
   background: radial-gradient(ellipse at 31% 50%, #2a2c32, #08090b 57%);
 }
+.interests-view,
+.interest-row {
+  --interest-ink: color-mix(in srgb, var(--accent) 90%, white);
+}
 .interests-view {
   width: min(89vw, 1320px);
   display: grid;
@@ -470,12 +474,22 @@
 .platter {
   position: relative;
   aspect-ratio: 1;
+  overflow: clip;
   border-radius: 50%;
+  background: linear-gradient(
+    155deg,
+    #52555a,
+    #27292d 40%,
+    #17181b 80%,
+    #303135
+  );
   box-shadow:
-    0 8px 0 #202124,
-    0 17px 0 #111,
-    0 20px 4px #0b0b0b,
-    0 33px 48px #000c;
+    inset 0 2px 2px #ffffff45,
+    inset 0 -4px 6px #050608,
+    0 5px 0 #1c1d20,
+    0 11px 0 #0b0c0e,
+    0 13px 2px #030405,
+    0 24px 42px #000c;
   isolation: isolate;
   touch-action: none;
   cursor: grab;
@@ -493,123 +507,107 @@
 .platter.hold {
   cursor: grabbing;
 }
-.record,
-.record i,
+.platter::before,
+.platter::after,
+.jog-rotor,
+.jog-rotor::before,
+.jog-rotor::after,
 .platter .label,
-.platter:after {
+.platter .label::before {
   position: absolute;
   border-radius: 50%;
-  display: block;
   pointer-events: none;
 }
-.record {
+/* Fixed lighting on the brushed touch surface and the recessed display. */
+.platter::before {
+  content: "";
+  inset: 10%;
+  z-index: -1;
+  background:
+    repeating-radial-gradient(circle, transparent 0 1px, #090a0b28 1.5px 2px),
+    conic-gradient(
+      from 20deg,
+      #1a1b1f,
+      #44464a 54deg,
+      #212226 101deg,
+      #141519 145deg,
+      #35373a 214deg,
+      #1c1e21 272deg,
+      #3a3c40 310deg,
+      #1a1b1f
+    );
+  box-shadow:
+    0 0 0 2px #0c0d0e,
+    0 1px 4px 3px #0007,
+    inset 0 1px 2px #adb0b4,
+    inset 0 0 0 4px #151619,
+    inset 0 0 0 6px #ffffff1c;
+}
+.platter::after {
+  content: "";
+  inset: 26%;
+  z-index: -1;
+  background: radial-gradient(circle at 38% 0%, #23272d, #08090b 66%);
+  box-shadow:
+    0 1px 1px #777b80,
+    0 0 0 3px #111214,
+    0 0 0 5px #ffffff14,
+    inset 0 1px 5px #000;
+}
+.jog-rotor {
   inset: 0;
-  background: conic-gradient(
-    #676563,
-    #f5f2ea,
-    #5a5b5b,
-    #ddd,
-    #797974,
-    #f8f8eb,
-    #4a4848,
-    #c0c2c0,
-    #676563
-  );
   transition: transform 0.36s cubic-bezier(0.18, 0.74, 0.19, 1);
 }
-.hold .record {
+.hold .jog-rotor {
   transition: none;
 }
-.record .ring {
-  inset: 0.8%;
-  background: #242428;
-  box-shadow:
-    inset 0 0 7px #000,
-    inset 0 0 0 2px #5e5e61;
+.jog-grip {
+  display: block;
+  width: 100%;
 }
-.record .strobe {
-  inset: 1.6%;
-  background: repeating-conic-gradient(
-    #141416 0 0.8deg,
-    #848486 0.9deg 1.16deg,
-    #dadbdc 1.17deg 1.9deg,
-    #393a40 1.96deg 3deg
-  );
-}
-.record .vinyl {
-  inset: 5%;
-  background: repeating-radial-gradient(
-    #171719 0 1px,
-    #2a2c2f 1px 1.8px,
-    #141416 1.9px 3px
-  );
-  border: 4px solid #121214;
-  box-shadow:
-    0 0 0 2px #a5a4a0,
-    0 0 0 5px #171718,
-    inset 0 0 25px #000;
-}
-.platter:after {
+/* The illuminated quarter and cue stripe rotate together. */
+.jog-rotor::before {
   content: "";
-  inset: 5%;
-  background: conic-gradient(
-    from 10deg,
-    #0004,
-    #fff2 38deg,
-    #0007 68deg,
-    #0002 149deg,
-    #fff2 205deg,
-    #0008 246deg,
-    #17171930 308deg,
-    #0004
-  );
-  mask: radial-gradient(transparent 0 32%, #000 33%);
+  inset: 27.5%;
+  background: conic-gradient(from -45deg, var(--accent) 90deg, #34373c 90deg);
+  mask: radial-gradient(closest-side, transparent 95%, black 96%);
 }
-.record .index-mark {
-  position: absolute;
-  top: 6%;
-  left: 49.6%;
-  width: 0.9%;
-  height: 11%;
+.jog-rotor::after {
+  content: "";
+  top: 11.6%;
+  left: 49.4%;
+  width: 1.2%;
+  height: 8%;
+  border-radius: 2px;
   background: var(--accent);
   box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 46%, transparent);
-  border-radius: 4px;
 }
 .platter .label {
-  inset: 29%;
+  inset: 29.5%;
   display: grid;
   place-content: center;
   container-type: inline-size;
   text-align: center;
-  color: #211611;
-  background: radial-gradient(
-    circle at 46% 40%,
-    color-mix(in srgb, var(--accent) 68%, white),
-    var(--accent)
-  );
-  border: 5px solid #0d0e0f;
-  box-shadow: 0 0 0 2px #4b4b4f;
+  color: var(--interest-ink);
+}
+.platter .label::before {
+  content: "";
+  inset: 0;
+  background: repeating-conic-gradient(#929599 0 1deg, transparent 1deg 6deg);
+  mask: radial-gradient(closest-side, transparent 93%, black 94%);
 }
 .platter .label b {
-  font-size: 27cqw;
+  font-size: 26cqw;
   line-height: 1;
-  letter-spacing: -0.1em;
+  letter-spacing: -0.07em;
   font-style: italic;
-  margin-right: 6%;
-  margin-bottom: 19cqw;
+  padding-right: 5cqw;
+  margin-bottom: 6cqw;
+  text-shadow: 0 0 0.7em color-mix(in srgb, currentColor 30%, transparent);
 }
 .platter .label span {
-  font: 6.8cqw var(--mono);
-}
-.platter .label:after {
-  content: "";
-  position: absolute;
-  inset: 46%;
-  border-radius: 50%;
-  background: #191a1b;
-  box-shadow:
-    inset 1px 2px 3px #000,
-    0 1px #ffe0cc88;
+  color: #e2e4e7;
+  font: clamp(8cqw, 9px, 14cqw) var(--mono);
 }
 .wheel-box .hint {
   margin-top: 45px;
@@ -641,7 +639,10 @@
   padding: clamp(9px, 1.2svh, 18px) 0;
 }
 .interest-select .micro {
-  color: #989ba3;
+  color: #bcbec4;
+  justify-self: start;
+  padding: 0.16em 0.28em;
+  border-radius: 3px;
 }
 .interest-fact {
   display: grid;
@@ -653,24 +654,20 @@
   text-wrap: pretty;
 }
 .interest-fact strong {
-  color: #f4f3ee;
+  color: var(--interest-ink);
   font-size: clamp(22px, 2vw, 31px);
   line-height: 1.1;
   font-weight: 550;
   letter-spacing: -0.04em;
   transition: color 0.2s;
 }
-.interest-select[aria-pressed="true"] :is(.micro, strong),
 .interest-select:hover strong {
-  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
 }
-.interest-select[aria-pressed="true"] .micro::after {
-  content: "";
-  display: block;
-  width: 1.2em;
-  height: 2px;
-  margin-top: 4px;
-  background: currentColor;
+.interest-select[aria-pressed="true"] .micro {
+  color: #08090a;
+  background: var(--interest-ink);
 }
 .profile {
   margin-left: 16px;
@@ -773,7 +770,7 @@
   letter-spacing: -0.04em;
 }
 .photo-viewer .micro {
-  color: var(--accent);
+  color: var(--interest-ink);
   white-space: nowrap;
 }
 .photo-control {
@@ -1041,7 +1038,6 @@
   }
   .interest-copy {
     width: 100%;
-    --gutter: 25px;
   }
   .interest-copy h1 {
     font-size: clamp(30px, 8vw, 40px);

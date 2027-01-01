@@ -236,6 +236,38 @@ export function Projects({ onPlay }) {
   );
 }
 
+// Keep the grip geometry fixed while the rotor moves under the pointer.
+const dimpleCount = 28;
+const grip = (
+  <svg className="jog-grip" viewBox="0 0 600 600">
+    <defs>
+      <linearGradient id="jog-recess" x2="0" y2="1">
+        <stop stopColor="#030406" />
+        <stop offset=".32" stopColor="#0d0f12" />
+        <stop offset=".75" stopColor="#27292d" />
+        <stop offset="1" stopColor="#55595e" />
+      </linearGradient>
+      <linearGradient id="jog-lip" x2="0" y2="1">
+        <stop stopColor="#07080a" />
+        <stop offset=".55" stopColor="#18191b" />
+        <stop offset="1" stopColor="#8d9195" />
+      </linearGradient>
+    </defs>
+    <g fill="url(#jog-recess)" stroke="url(#jog-lip)" strokeWidth="1.6">
+      {Array.from({ length: dimpleCount }, (_, i) => (
+        <ellipse
+          key={i}
+          cx="300"
+          cy="32"
+          rx="24"
+          ry="20"
+          transform={`rotate(${(360 * i) / dimpleCount} 300 300)`}
+        />
+      ))}
+    </g>
+  </svg>
+);
+
 export function Interests() {
   const [turn, rotate] = useState(0),
     [grabbing, grab] = useState(false);
@@ -280,7 +312,7 @@ export function Interests() {
     move(0);
   }
   return (
-    <div className="interests-view">
+    <div className="interests-view" style={{ "--accent": current.color }}>
       <div className="wheel-box">
         <div
           className={"platter " + (grabbing ? "hold" : "")}
@@ -316,14 +348,11 @@ export function Interests() {
           }}
         >
           <div
-            className="record"
+            className="jog-rotor"
             style={{ transform: "rotate(" + turn + "deg)" }}
             aria-hidden="true"
           >
-            <i className="ring" />
-            <i className="strobe" />
-            <i className="vinyl" />
-            <span className="index-mark" />
+            {grip}
           </div>
           <div className="label" aria-hidden="true">
             <b key={index} className="reveal">
@@ -334,7 +363,7 @@ export function Interests() {
             </span>
           </div>
         </div>
-        <p className="hint">Spin the record or tap a track.</p>
+        <p className="hint">Spin the wheel or tap an interest.</p>
       </div>
       <article className="interest-copy">
         <div className="interest-header">
@@ -343,7 +372,11 @@ export function Interests() {
         </div>
         <ol className="interest-list">
           {interests.map((item, i) => (
-            <li key={item.label} className="interest-row">
+            <li
+              key={item.label}
+              className="interest-row"
+              style={{ "--accent": item.color }}
+            >
               <button
                 className="interest-select"
                 aria-pressed={i === index}
