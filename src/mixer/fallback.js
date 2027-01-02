@@ -2,6 +2,9 @@ import { headings, mixer } from "../portfolio.js";
 import {
   channelWidth,
   channelX,
+  effects,
+  fxWidth,
+  fxX,
   graphite,
   nearWhite,
   smooth,
@@ -9,10 +12,11 @@ import {
   two,
   blend,
 } from "./math.js";
-import { drawDisplay, drawPadLabel } from "./display.js";
+import { drawDisplay, drawFXPanel, drawPadLabel } from "./display.js";
 export function backup(c, w, h, dp, state, black, pose) {
   const accents = black ? graphite : nearWhite;
-  const { elapsed, hot, levels, engage, pressed } = state;
+  const { elapsed, levels, engage, pressed } = state;
+  const hot = state.control === "fx" ? -1 : state.hot;
   const count = levels.length;
   const model = mixer.name;
   const small = w <= 670,
@@ -67,7 +71,7 @@ export function backup(c, w, h, dp, state, black, pose) {
   }
   const zx = (D * E - C * F) / det,
     zy = (A * F - B * E) / det;
-  const fx = 220,
+  const fx = pose.panelWidth / 2,
     fy = 236,
     fz = 0;
   const X = centerX - A * fx - C * fy - E * fz,
@@ -289,7 +293,7 @@ export function backup(c, w, h, dp, state, black, pose) {
       dot(363 + k * 8, 33 + j * 8, 2.4, "#555754");
       dot(363 + k * 8, 32.8 + j * 8, 1.9, "#26282a");
     }
-  function knob(x, y, r, z, phi, cap, main, lit) {
+  function knob(x, y, r, z, phi, cap, main, lit, marker) {
     const offset = main ? 6 : 3;
     dot(x, y + 1, r + offset, "#fffff7");
     dot(
@@ -406,9 +410,49 @@ export function backup(c, w, h, dp, state, black, pose) {
       3.8,
       main ? 13 : 10,
       1.8,
-      main && cap === accents[3] ? "#161919" : "#fbfbf3",
+      marker ?? (main && cap === accents[3] ? "#161919" : "#fbfbf3"),
     );
     c.restore();
+  }
+  if (state.deck) {
+    layer(-base);
+    rect(420, 0, fxWidth + 20, 472, 14, metal);
+    up();
+    rect(414, 0, fxWidth + 26, 472, 16, high);
+    c.save();
+    c.translate(440, 0);
+    c.beginPath();
+    c.roundRect(0, 2, fxWidth - 3, 468, 10);
+    c.clip();
+    drawFXPanel(c);
+    up();
+    for (const y of [17, 455]) dot(440 + fxWidth - 14, y, 3.8, "#909197");
+    effects.forEach(({ y }, i) =>
+      knob(
+        fxX,
+        y,
+        25,
+        28,
+        state.fx[i] * 2.44,
+        "#484b52",
+        false,
+        state.control === "fx" && state.hot === i ? 1 : 0,
+        "#ff935e",
+      ),
+    );
+    rect(fxX - 49, 386, 98, 65, 7, "#15161b");
+    layer(pressed === "resetFX" ? 2 : 10);
+    rect(
+      fxX - 46,
+      389,
+      92,
+      59,
+      6,
+      gradient(0, 389, 0, 448, "#41434c", "#22242a"),
+    );
+    rect(fxX - 11, 396, 22, 3.7, 1.7, "#ff935e");
+    drawPadLabel(c, fxX, 422, 83, "Reset FX");
+    up();
   }
   for (let i = 0; i < count; i++) {
     const x = channelX(i, count),

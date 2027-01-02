@@ -1,6 +1,12 @@
 import { useState, useEffect, useRef } from "react";
 import { work, mixer, interests } from "../portfolio.js";
-import { two } from "../mixer/math.js";
+import {
+  nearestTurn,
+  releaseRotation,
+  rotationAt,
+  sampleRotation,
+  two,
+} from "../mixer/math.js";
 import { PhotoGallery } from "./PhotoGallery.jsx";
 
 const wrap = (n, total) => ((n % total) + total) % total;
@@ -268,18 +274,38 @@ const grip = (
   </svg>
 );
 
-export function Interests() {
+export function Interests({ pause }) {
+  const increment = (Math.PI * 2) / interests.length;
   const [turn, rotate] = useState(0),
     [grabbing, grab] = useState(false);
-  const drag = useRef(null);
-  const increment = 360 / interests.length;
+  const drag = useRef(null),
+    frame = useRef(null);
   const index = wrap(Math.round(turn / increment), interests.length);
   const current = interests[index];
+  useEffect(() => {
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    function stop() {
+      drag.current = null;
+      cancelAnimationFrame(frame.current);
+      grab(false);
+      rotate((t) => Math.round(t / increment) * increment);
+    }
+    motion.addEventListener("change", stop);
+    document.addEventListener("visibilitychange", stop);
+    return () => {
+      motion.removeEventListener("change", stop);
+      document.removeEventListener("visibilitychange", stop);
+      cancelAnimationFrame(frame.current);
+    };
+  }, [increment]);
   function select(i) {
     const half = Math.floor(interests.length / 2);
     move(wrap(i - index + half, interests.length) - half);
   }
   function move(direction) {
+    cancelAnimationFrame(frame.current);
+    drag.current = null;
+    grab(false);
     rotate((t) => (Math.round(t / increment) + direction) * increment);
   }
   useArrows(move);
@@ -288,28 +314,58 @@ export function Interests() {
     const x = e.clientX - r.left - r.width / 2,
       y = e.clientY - r.top - r.height / 2;
     if (Math.hypot(x, y) < r.width * 0.09) return null;
-    return (Math.atan2(y, x) * 180) / Math.PI;
+    return Math.atan2(y, x);
   }
   function down(e) {
     if (e.button !== 0 || drag.current) return;
+    cancelAnimationFrame(frame.current);
     e.currentTarget.setPointerCapture(e.pointerId);
     grab(true);
-    drag.current = { id: e.pointerId, last: angle(e) };
+    drag.current = {
+      id: e.pointerId,
+      last: angle(e),
+      spin: turn,
+      lift: 0,
+      samples: [],
+    };
+    sampleRotation(drag.current.samples, drag.current, e.timeStamp);
   }
   function spin(e) {
     if (drag.current?.id !== e.pointerId) return;
     const { last } = drag.current,
       next = angle(e);
     drag.current.last = next;
-    if (last === null || next === null) return;
-    const delta = wrap(next - last + 180, 360) - 180;
-    rotate((t) => t + delta);
+    if (last === null || next === null) {
+      drag.current.samples.length = 0;
+      return;
+    }
+    drag.current.spin += nearestTurn(next - last);
+    sampleRotation(drag.current.samples, drag.current, e.timeStamp);
+    rotate(drag.current.spin);
   }
   function settle(e) {
     if (e.pointerId !== drag.current?.id) return;
+    if (
+      e.type !== "pointerup" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return move(0);
+    spin(e);
+    const motion = releaseRotation(drag.current.samples, performance.now());
     drag.current = null;
-    grab(false);
-    move(0);
+    if (!motion) return move(0);
+    // Ease into the nearest stop while the wheel is still moving.
+    const end = rotationAt(motion, Infinity).spin;
+    const target = Math.round(end / increment) * increment;
+    if ((target - motion.spin) * motion.yawRate <= 0) return move(0);
+    motion.yawRate *= (target - motion.spin) / (end - motion.spin);
+    function coast(time) {
+      const next = rotationAt(motion, time);
+      rotate(next.done ? target : next.spin);
+      if (next.done) grab(false);
+      else frame.current = requestAnimationFrame(coast);
+    }
+    frame.current = requestAnimationFrame(coast);
   }
   return (
     <div className="interests-view" style={{ "--accent": current.color }}>
@@ -340,16 +396,15 @@ export function Interests() {
               ].includes(e.key)
             ) {
               e.preventDefault();
-              if (e.key === "Home") rotate(0);
-              else if (e.key === "End")
-                rotate((interests.length - 1) * increment);
+              if (e.key === "Home") select(0);
+              else if (e.key === "End") select(interests.length - 1);
               else move(e.key === "ArrowUp" || e.key === "ArrowRight" ? 1 : -1);
             }
           }}
         >
           <div
             className="jog-rotor"
-            style={{ transform: "rotate(" + turn + "deg)" }}
+            style={{ transform: "rotate(" + turn + "rad)" }}
             aria-hidden="true"
           >
             {grip}
@@ -402,6 +457,7 @@ export function Interests() {
               )}
               {item.photos?.length > 0 && (
                 <PhotoGallery
+                  pause={pause}
                   title={item.album ?? item.label}
                   photos={item.photos}
                 />

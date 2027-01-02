@@ -1,6 +1,9 @@
 import {
   channelWidth,
   channelX,
+  effects,
+  fxWidth,
+  fxX,
   clip,
   blend,
   dimensions,
@@ -51,6 +54,8 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
     orbit = null,
     coast = null,
     resetting = false,
+    floating = true,
+    idleTime = 0,
     paused = false,
     rotateOnly = false,
     dirty = true,
@@ -71,6 +76,7 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
     control: null,
     pan: personalSettings.pan,
     tone: personalSettings.tone,
+    fx: audio.values.fx,
     meters: headings.map(() => 0),
   };
   function listen(el, type, callback) {
@@ -149,15 +155,17 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
     const count = scene.levels.length;
     for (const { el, start, end, z, i, kind } of buttons) {
       if (el.hidden) continue;
-      const pad = kind === "pad";
-      const w = pad
-        ? channelWidth(count)
-        : kind === "levels"
-          ? 78
-          : kind === "pan"
-            ? 77
-            : 65;
-      const x = channelX(i, count) - w / 2;
+      const side = kind === "fx" || kind === "resetFX";
+      const w = side
+        ? fxWidth - 18
+        : kind === "pad"
+          ? channelWidth(count)
+          : kind === "levels"
+            ? 78
+            : kind === "pan"
+              ? 77
+              : 65;
+      const x = (side ? fxX : channelX(i, count)) - w / 2;
       const corners = [
         [x, start],
         [x + w, start],
@@ -194,6 +202,15 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
     s.synced = audio.files.some((t) => t?.id);
     s.playing = s.deck && (audio.status.some(Boolean) || !!audio.test);
     const targets = s.deck ? audio.values.levels : personalSettings.levels;
+    const idle =
+      floating &&
+      !s.deck &&
+      !s.reduce &&
+      !rotateOnly &&
+      !resetting &&
+      !orbit &&
+      !coast &&
+      s.hot === -1;
     const moving =
       dirty ||
       s.elapsed < 1.7 ||
@@ -201,17 +218,24 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
       !!coast ||
       s.engage.some((v, i) => v !== Number(i === s.hot)) ||
       s.levels.some((v, i) => v !== targets[i]);
-    if (!moving && dt < 0.033) {
+    if (!moving && dt < (idle ? 0.04 : 0.033)) {
       wakeIdle();
       return;
     }
     dirty = false;
     prior = time;
     // Let the entrance finish around the controls without locking the pads.
-    s.elapsed = s.reduce ? 4 : (time - start) / 250;
+    s.elapsed = s.reduce ? 4 : Math.max(s.elapsed, (time - start) / 360);
     if (!ready) {
       ready = true;
       onReady(true);
+    }
+    if (idle) {
+      // Only the untouched portfolio floats. Freeze its exact pose on contact.
+      idleTime += dt;
+      const easeIn = Math.min(1, idleTime / 0.8);
+      s.spin = Math.sin(idleTime * 1.13) * easeIn * 0.074;
+      s.lift = Math.sin(idleTime * 1.57) * easeIn * 0.034;
     }
     if (coast) {
       const next = rotationAt(coast, time);
@@ -220,8 +244,8 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
       if (next.done) coast = null;
     }
     if (resetting) {
-      s.spin = approach(s.spin, 0, 0.095);
-      s.lift = approach(s.lift, 0, 0.095);
+      s.spin = approach(s.spin, 0, 0.138);
+      s.lift = approach(s.lift, 0, 0.138);
       if (s.spin === 0 && s.lift === 0) resetting = false;
     }
     for (let i = 0; i < targets.length; i++) {
@@ -242,9 +266,10 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
       rotateOnly ||
       !!orbit ||
       !!coast ||
-      resetting;
-    if (ready && moving) align();
-    if (moving || s.playing || s.meters.some((v) => v > 0.003)) wakeIdle();
+      (resetting && pose.front < 0.94);
+    if (ready && (moving || idle)) align();
+    if (moving || idle || s.playing || s.meters.some((v) => v > 0.003))
+      wakeIdle();
   }
   function wakeIdle() {
     if (!paused && visible && !document.hidden && !frame)
@@ -254,15 +279,14 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
     clearTimeout(resetFocus);
     scene.hot = i;
     scene.control = kind === "pad" ? null : kind;
-    onReadout(
-      scene.deck && scene.control
-        ? two(i + 1) +
-            " · " +
-            names[kind] +
-            "  " +
-            valueText(kind, audio.values[kind][i])
-        : "",
-    );
+    let label = "";
+    if (kind === "resetFX") label = "Reset master effects";
+    else if (scene.deck && scene.control) {
+      const name =
+        kind === "fx" ? effects[i].name : two(i + 1) + " · " + names[kind];
+      label = name + "  " + valueText(kind, audio.values[kind][i]);
+    }
+    onReadout(label);
     wake();
   }
   function release(event) {
@@ -284,8 +308,12 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
   }
   function buildControl(i, c, inspect = false) {
     const { kind } = c,
-      pad = kind === "pad";
-    const el = document.createElement(pad || inspect ? "button" : "input");
+      pad = kind === "pad",
+      reset = kind === "resetFX",
+      fx = kind === "fx";
+    const el = document.createElement(
+      pad || reset || inspect ? "button" : "input",
+    );
     el.className = "key " + kind + (inspect ? " inspect" : "");
     if (inspect) {
       const [name, value] = personalMix[i][kind];
@@ -295,12 +323,17 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
         feedback(kind, i);
         if (event.pointerType === "touch") release(event);
       });
-    } else if (pad) {
+    } else if (pad || reset) {
       el.type = "button";
-      el.hidden = i >= headings.length;
-      listen(el, "click", () => onBank(i, scene.deck));
+      el.hidden = reset || i >= headings.length;
+      if (reset) el.setAttribute("aria-label", "Reset FX");
+      listen(el, "click", () => {
+        if (!reset) return onBank(i, scene.deck);
+        effects.forEach((_, j) => audio.set("fx", j, 0));
+        resetControls();
+      });
       listen(el, "pointerdown", (e) => {
-        scene.pressed = i;
+        scene.pressed = reset ? kind : i;
         el.setPointerCapture(e.pointerId);
         wake();
       });
@@ -311,7 +344,13 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
     } else {
       el.type = "range";
       el.hidden = true;
-      el.setAttribute("aria-label", "Channel " + (i + 1) + " " + names[kind]);
+      el.setAttribute(
+        "aria-label",
+        fx ? effects[i].name : "Channel " + (i + 1) + " " + names[kind],
+      );
+      if (fx)
+        el.title =
+          effects[i].name + " · Drag up or right. Double-click to reset.";
       el.min = "0";
       el.max = "1000";
       el.step = "10";
@@ -328,7 +367,7 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
         e.preventDefault();
         el.focus({ preventScroll: true });
         el.setPointerCapture(e.pointerId);
-        const x = channelX(i, scene.levels.length),
+        const x = fx ? fxX : channelX(i, scene.levels.length),
           low = project(x, 365, 15),
           high = project(x, 244, 15);
         const scale = Math.max(38, Math.abs(low[1] - high[1]));
@@ -338,7 +377,7 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
           kind,
           x: e.clientX,
           y: e.clientY,
-          scale,
+          scale: fx ? 140 : scale,
           initial,
           pointer: e.pointerId,
         };
@@ -360,7 +399,7 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
         wake();
       });
       listen(el, "dblclick", () =>
-        set({ pan: 0.5, levels: 1, tone: 0.5 }[kind]),
+        set({ pan: 0.5, levels: 1, tone: 0.5, fx: 0 }[kind]),
       );
     }
     listen(el, "pointerenter", () => feedback(kind, i));
@@ -377,10 +416,26 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
       if (kind !== "pad" && i < headings.length) buildControl(i, control, true);
     }
   }
+  effects.forEach(({ y }, i) => {
+    buildControl(i, { kind: "fx", start: y - 51, end: y + 51, z: 32 });
+  });
+  buildControl(-1, { kind: "resetFX", start: 381, end: 459, z: 15 });
+
+  function resetControls() {
+    drag = null;
+    for (const { el, i, kind } of buttons)
+      if (el.type === "range") refresh(el, i, kind);
+    scene.hot = -1;
+    scene.control = null;
+    onReadout("");
+    wake();
+  }
 
   function mode(deck, free, hidden) {
     if (scene.deck !== deck) {
       drag = null;
+      start = null;
+      scene.elapsed = 0;
       scene.deck = deck;
       const values = deck ? audio.values : personalSettings;
       scene.pan = values.pan;
@@ -422,6 +477,8 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
   function center() {
     orbit = null;
     coast = null;
+    floating = true;
+    idleTime = 0;
     resetting = true;
     scene.spin = nearestTurn(scene.spin);
     scene.lift = nearestTurn(scene.lift);
@@ -430,6 +487,7 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
   listen(canvasHost, "pointerdown", (e) => {
     if (!ready || e.button !== 0 || orbit || drag || scene.deck) return;
     // Catch a throw exactly where the last frame was drawn.
+    floating = false;
     coast = null;
     resetting = false;
     orbit = {
@@ -469,7 +527,10 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
     listen(canvasHost, event, endOrbit);
   listen(reduced, "change", () => {
     scene.reduce = reduced.matches;
-    if (scene.reduce) coast = null;
+    if (scene.reduce) {
+      coast = null;
+      if (floating) scene.spin = scene.lift = idleTime = 0;
+    }
     wake();
   });
   listen(document, "visibilitychange", () => {
@@ -495,6 +556,7 @@ export function mountScene(root, audio, { onBank, onReady, onReadout }) {
     wake,
     mode,
     center,
+    resetControls,
     dispose() {
       mounted = false;
       clearTimeout(resetFocus);

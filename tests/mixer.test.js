@@ -12,6 +12,9 @@ import {
 } from "../src/mixer/audio.js";
 import {
   dimensions,
+  effects,
+  fxX,
+  fxWidth,
   nearestTurn,
   channelX,
   sampleRotation,
@@ -34,7 +37,7 @@ test("noon keeps every pan centered, each filter open and master FX dry", () => 
   const audio = new MixerAudio();
   assert.deepEqual(audio.values.pan, [0.5, 0.5, 0.5, 0.5]);
   assert.deepEqual(audio.values.tone, [0.5, 0.5, 0.5, 0.5]);
-  assert.deepEqual(audio.fx, [0, 0, 0]);
+  assert.deepEqual(audio.values.fx, [0, 0, 0]);
   assert.equal(valueText("tone", 0.5), "Open");
   assert.deepEqual([0, 0.5, 1].map(cutoffAt), [160, 20000, 20000]);
   assert.deepEqual([0, 0.5, 1].map(highpassAt), [0, 0, 6000]);
@@ -119,15 +122,24 @@ test("mixer faces forward on entry and keeps three work pads and four audio pads
     [1920, 900],
   ]) {
     for (const elapsed of [0, 1.3]) {
-      const { front, project } = dimensions(w, h, { elapsed });
-      assert(front > 0.975);
-      for (const n of [3, 4])
+      for (const n of [3, 4]) {
+        const { front, project } = dimensions(w, h, { elapsed, deck: n === 4 });
+        assert(front > 0.975);
+        if (n === 4) {
+          for (const y of [...effects.map((effect) => effect.y), 418]) {
+            const [left] = project(fxX - fxWidth / 2 + 9, y, 32);
+            const [right] = project(fxX + fxWidth / 2 - 9, y, 32);
+            assert(left > project(427, y, 15)[0]);
+            assert(right <= w && right - left > 44);
+          }
+        }
         for (let i = 0; i < n; i++) {
           const [x, y] = project(13 + ((i + 0.5) * 414) / n, 418, 15);
           assert(x > 0 && x < w && y > 60 && y < h - 15);
           const [faderX] = project(channelX(i, n), 305, 13);
           assert(Math.abs(x - faderX) < w * 0.015);
         }
+      }
     }
   }
 });

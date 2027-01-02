@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { two } from "../mixer/math.js";
 
-export function PhotoGallery({ photos, title }) {
+export function PhotoGallery({ photos, title, pause }) {
   const [index, setIndex] = useState(null);
   const dialog = useRef(null);
   const strip = useRef(null);
@@ -114,6 +114,7 @@ export function PhotoGallery({ photos, title }) {
               <span className="micro" aria-live="polite" aria-atomic="true">
                 {two(index + 1)} / {two(count)}
               </span>
+              {pause}
               <button
                 className="photo-control"
                 aria-label="Close gallery"

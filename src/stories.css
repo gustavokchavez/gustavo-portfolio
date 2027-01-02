@@ -5,7 +5,7 @@
   background: #08090a;
   display: flex;
   flex-direction: column;
-  animation: screen 0.22s both cubic-bezier(0.22, 0.8, 0.25, 1);
+  animation: screen 0.3s both cubic-bezier(0.22, 0.8, 0.25, 1);
 }
 .story .top {
   flex-shrink: 0;
@@ -494,7 +494,7 @@
   touch-action: none;
   cursor: grab;
   user-select: none;
-  animation: spin-in 0.32s both cubic-bezier(0.13, 0.72, 0.08, 1);
+  animation: spin-in 0.44s both cubic-bezier(0.13, 0.72, 0.08, 1);
 }
 @keyframes spin-in {
   from {
@@ -784,8 +784,10 @@
   font-size: 24px;
   line-height: 1;
 }
-.photo-viewer header button {
+.photo-viewer header button:first-of-type {
   margin-left: auto;
+}
+.photo-viewer header .photo-control {
   font-size: 30px;
 }
 .photo-control:hover {

@@ -10,7 +10,7 @@ export const mixer = {
     {
       label: "Design",
       title: "Two ways to mix",
-      body: "I gave each part of my life a channel on the work mixer. Switch to the playable mixer and you can blend four tracks, sweep the filters and add effects.",
+      body: "I gave each part of my portfolio its own channel. Switch to the playable mixer and you can blend four tracks, sweep the filters and add effects.",
     },
     {
       label: "Build",

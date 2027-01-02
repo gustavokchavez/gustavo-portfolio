@@ -7,7 +7,6 @@ import { bpm, records, sourceLink } from "./mixer/library.js";
 import { MixerAudio } from "./mixer/audio.js";
 import { mountScene } from "./mixer/scene.js";
 import { two, graphite } from "./mixer/math.js";
-import { EffectKnob } from "./components/EffectKnob.jsx";
 import "@fontsource-variable/familjen-grotesk/wght.css";
 import "@fontsource/fragment-mono/latin-400.css";
 import { Work, Projects, Interests } from "./components/Stories.jsx";
@@ -27,10 +26,10 @@ function Greeting({ enter }) {
               text={intro.heading}
               trigger="load"
               animateBy="letters"
-              delay={32}
+              delay={39}
               blur={12}
               distance={32}
-              stepDuration={0.24}
+              stepDuration={0.3}
             />
           )}
         </div>
@@ -62,13 +61,20 @@ function Greeting({ enter }) {
   );
 }
 
-function Performance({ audio, update, play }) {
+function Performance({ audio, update, play, reset }) {
   const demos = audio.files.filter((f) => f?.id);
   return (
-    <aside className="fx" aria-label="Audio channels and effects">
+    <aside className="tracks" aria-label="Audio channels">
       <div className="legend">
         <span>{demos.length ? "Tech house" : "Local audio"}</span>
         {demos.length > 0 && <span className="tempo">{bpm} BPM · SYNC</span>}
+        <button
+          className="reset-mix"
+          onClick={reset}
+          title="Stop playback and reset all controls. Keep loaded tracks."
+        >
+          <span aria-hidden="true">↺</span> Reset mix
+        </button>
       </div>
       {audio.files.map((track, i) => {
         const active = audio.status[i],
@@ -137,30 +143,6 @@ function Performance({ audio, update, play }) {
           </div>
         );
       })}
-      <div className="legend">
-        <span>Master FX</span>
-        <button
-          onClick={() => {
-            audio.fx.forEach((v, i) => audio.effect(i, 0));
-            update();
-          }}
-        >
-          Reset FX
-        </button>
-      </div>
-      <div className="effects">
-        {["Echo", "Room", "Drive"].map((label, i) => (
-          <EffectKnob
-            key={label}
-            label={label}
-            value={audio.fx[i]}
-            onChange={(value) => {
-              audio.effect(i, value);
-              update();
-            }}
-          />
-        ))}
-      </div>
       <p>
         Tap a track or its pad to play. The included loops stay in sync. Your
         own files play at their original speed and stay on this device.
@@ -226,6 +208,11 @@ function Mixer({ home, initialDeck }) {
     turn(false);
     scene.current?.center();
   }
+  function resetMix() {
+    audio.reset();
+    scene.current.resetControls();
+    update();
+  }
   function changeDeck() {
     if (!deck) audio.preload();
     center();
@@ -275,7 +262,7 @@ function Mixer({ home, initialDeck }) {
     back.current?.focus({ preventScroll: true });
     const timeout = setTimeout(
       () => scene.current?.mode(deck, rotate, true),
-      220,
+      300,
     );
     return () => clearTimeout(timeout);
   }, [deck, rotate, opened]);
@@ -309,7 +296,17 @@ function Mixer({ home, initialDeck }) {
       }}
       aria-label="Pause all audio"
     >
-      Ⅱ<span> Pause all</span>
+      <svg
+        width="14"
+        height="16"
+        viewBox="0 0 14 16"
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <rect x="1" y="1" width="4" height="14" rx="1" />
+        <rect x="9" y="1" width="4" height="14" rx="1" />
+      </svg>
+      Pause all
     </button>
   );
   return (
@@ -337,19 +334,19 @@ function Mixer({ home, initialDeck }) {
               <b />
               <b />
             </i>
-            Gustavo Chavez
+            <span>Gustavo Chavez</span>
           </button>
           <div>
-            {pause}
             {deck ? (
               <button className="sound" onClick={changeDeck}>
-                ← Work mixer
+                ← Portfolio
               </button>
             ) : (
               <span className="work-mode micro">
-                {rotate ? (reduce ? "Rotate" : "Flick to spin") : "Work mixer"}
+                {rotate ? (reduce ? "Rotate" : "Flick to spin") : "Portfolio"}
               </span>
             )}
+            {!opened && pause}
           </div>
         </header>
         <div className="desk">
@@ -357,7 +354,9 @@ function Mixer({ home, initialDeck }) {
             className="instrument"
             ref={root}
             aria-label={
-              deck ? "Four-channel audio mixer" : "Three-channel work mixer"
+              deck
+                ? "Four-channel audio mixer"
+                : "Three-channel portfolio mixer"
             }
             role="group"
           >
@@ -373,7 +372,14 @@ function Mixer({ home, initialDeck }) {
               hidden={!ready}
             />
           </div>
-          {deck && <Performance audio={audio} update={update} play={play} />}
+          {deck && (
+            <Performance
+              audio={audio}
+              update={update}
+              play={play}
+              reset={resetMix}
+            />
+          )}
         </div>
         {ready && (
           <footer className="foot">
@@ -388,7 +394,11 @@ function Mixer({ home, initialDeck }) {
             )}
             {deck ? (
               <div className={status ? "readout" : ""} role="status">
-                {error || status || "Play a channel with its numbered pad."}
+                {error ||
+                  status ||
+                  (playing
+                    ? "Music keeps playing as you browse the portfolio."
+                    : "Drag a knob up or down to adjust it.")}
               </div>
             ) : (
               <button className="try-mixer" onClick={changeDeck}>
@@ -403,7 +413,7 @@ function Mixer({ home, initialDeck }) {
                 >
                   <path d="M2 8v4m4-8v12m4-14v16m4-12v8m4-6v4" />
                 </svg>
-                Now mix it yourself
+                Try the mixer with real music
               </button>
             )}
             {!deck && (
@@ -423,17 +433,17 @@ function Mixer({ home, initialDeck }) {
         <section className={"story view-" + bank} aria-label={headings[bank]}>
           <header className="top">
             <button className="back" ref={back} onClick={close}>
-              ← Mixer
+              ← Portfolio
             </button>
             <div>
-              {pause}
               <span className="chapter-no">
                 {two(bank + 1)} / {two(headings.length)}
               </span>{" "}
               <b>{headings[bank]}</b>
+              {pause}
             </div>
           </header>
-          <Current onPlay={playFromProject} />
+          <Current onPlay={playFromProject} pause={pause} />
         </section>
       )}
     </div>

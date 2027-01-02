@@ -13,8 +13,10 @@ export const defaultValues = () => ({
   levels: [0.78, 0.55, 0.7, 0.64],
   pan: [0.5, 0.5, 0.5, 0.5],
   tone: [0.5, 0.5, 0.5, 0.5],
+  fx: [0, 0, 0],
 });
 export function valueText(kind, n) {
+  if (kind === "fx") return Math.round(n * 100) + "%";
   if (kind === "pan")
     return Math.abs(n - 0.5) < 0.005
       ? "Center"
@@ -117,7 +119,6 @@ export function createBus(ctx, settings) {
 export class MixerAudio {
   constructor() {
     this.values = defaultValues();
-    this.fx = [0, 0, 0];
     this.pending = Array(4).fill(0);
     this.files = [...records];
     this.loading = Array(4).fill(false);
@@ -130,24 +131,54 @@ export class MixerAudio {
     this.status = Array(4).fill(false);
     this.meters = [0, 0, 0, 0];
   }
+  // Ask supporting browsers to treat intentional playback as music. Leave the
+  // system's audio policy alone during preload and after the last voice stops.
+  playbackSession(active) {
+    try {
+      const session = globalThis.window?.navigator?.audioSession;
+      if (!session) return;
+      if (active && this.previousType === undefined) {
+        const previous = session.type;
+        session.type = "playback";
+        this.previousType = previous;
+      } else if (!active && this.previousType !== undefined) {
+        const previous = this.previousType;
+        this.previousType = undefined;
+        if (session.type === "playback") session.type = previous;
+      }
+    } catch {
+      // Some browsers expose the API but restrict changes to the session.
+    }
+  }
+  releaseIfIdle() {
+    if (!this.loading.some(Boolean) && !this.status.some(Boolean) && !this.test)
+      this.playbackSession(false);
+  }
   async enable() {
     if (!this.ctx) {
       const Context = window.AudioContext || window.webkitAudioContext;
       if (!Context) throw Error("Audio is unavailable in this browser.");
       this.ctx = new Context();
       this.bus = createBus(this.ctx, this.values);
-      this.fx.forEach((v, i) => this.bus.setEffect(i, v));
+      this.values.fx.forEach((v, i) => this.bus.setEffect(i, v));
     }
     if (this.ctx.state !== "running") await this.ctx.resume();
-  }
-  effect(i, v) {
-    this.fx[i] = clip(v);
-    this.bus?.setEffect(i, this.fx[i]);
   }
   set(kind, i, n) {
     const v = clip(n);
     this.values[kind][i] = v;
-    this.bus?.update(kind, i, v);
+    if (kind === "fx") this.bus?.setEffect(i, v);
+    else this.bus?.update(kind, i, v);
+  }
+  reset() {
+    this.stop();
+    this.offset = 0;
+    this.meters.fill(0);
+    for (const file of this.files) {
+      if (file.el) file.el.currentTime = 0;
+    }
+    for (const [kind, defaults] of Object.entries(defaultValues()))
+      defaults.forEach((v, i) => this.set(kind, i, v));
   }
   attach(i, file) {
     this.clear(i);
@@ -219,6 +250,7 @@ export class MixerAudio {
     const ticket = ++this.pending[i];
     const valid = () => ticket === this.pending[i] && track === this.files[i];
     this.loading[i] = true;
+    this.playbackSession(true);
     this.onChange?.();
     try {
       await this.enable();
@@ -243,6 +275,7 @@ export class MixerAudio {
     } finally {
       if (valid()) {
         this.loading[i] = false;
+        this.releaseIfIdle();
         this.onChange?.();
       }
     }
@@ -264,10 +297,12 @@ export class MixerAudio {
     }
     this.files[i]?.el?.pause();
     this.status[i] = false;
+    this.releaseIfIdle();
   }
   stop() {
     for (let i = 0; i < 4; i++) this.pause(i);
     this.stopTest();
+    this.releaseIfIdle();
   }
   restore(i) {
     this.clear(i);

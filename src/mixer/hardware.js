@@ -4,12 +4,15 @@ import { headings, mixer } from "../portfolio.js";
 import {
   channelWidth,
   channelX,
+  effects,
+  fxWidth,
+  fxX,
   graphite,
   nearWhite,
   smooth,
   two,
 } from "./math.js";
-import { drawDisplay, drawPadLabel } from "./display.js";
+import { drawDisplay, drawFXPanel, drawPadLabel } from "./display.js";
 export function hardware(canvas, black) {
   const gl = canvas.getContext("webgl2", {
     alpha: true,
@@ -28,8 +31,10 @@ export function hardware(canvas, black) {
   r.shadowMap.type = T.PCFSoftShadowMap;
   const world = new T.Scene(),
     cam = new T.PerspectiveCamera(34, 1, 10, 3000);
-  const rig = new T.Group();
-  world.add(rig);
+  const pivot = new T.Group(),
+    rig = new T.Group();
+  world.add(pivot);
+  pivot.add(rig);
   const inks = black ? graphite : nearWhite;
   const material = (color, metalness = 0.08, roughness = 0.43) =>
     new T.MeshStandardMaterial({ color, metalness, roughness });
@@ -202,7 +207,7 @@ export function hardware(canvas, black) {
     const el = put(p, geometry, resin, 0, 0, h * 0.5);
     el.rotation.x = Math.PI / 2;
   };
-  function makeKnob(parent, x, y, r, h, col, i) {
+  function makeKnob(parent, x, y, r, h, col, i, marker) {
     cyl(parent, x, y, 1, r + 4, 1.85, groove, 64);
     cyl(parent, x, y, 2.5, r + 1, 1.8, chrome, 64);
     const p = group(parent, x, y, 3.4);
@@ -239,7 +244,7 @@ export function hardware(canvas, black) {
       r * 0.53,
       0.9,
       0.44,
-      i === 3 ? groove : flat(0xf6f4e9),
+      marker ?? (i === 3 ? groove : flat(0xf6f4e9)),
       false,
     );
     return p;
@@ -402,6 +407,28 @@ export function hardware(canvas, black) {
   }
   const workPanel = panel(false),
     audioPanel = panel(true);
+  const fx = group(audioPanel.parent, fxX - 220, 0, 0);
+  box(fx, -3, 0, -28, fxWidth + 4, 467, 32, 12, alloy);
+  box(fx, -3, 0, -15, fxWidth + 5, 470, 8, 3, seam);
+  box(fx, -3, 0, -8, fxWidth + 6, 472, 15, 7, shell);
+  const print = textured(fxWidth * 3, 472 * 3, (c) => {
+    c.scale(3, 3);
+    drawFXPanel(c);
+  });
+  plane(fx, -2, 0, 0.05, fxWidth - 4, 462, print.m);
+  const marker = flat(0xff935e);
+  const sends = effects.map(({ y }) =>
+    makeKnob(fx, 0, 236 - y, 25, 28, 0x484b52, -1, marker),
+  );
+  for (const y of [-219, 219]) {
+    cyl(fx, fxWidth / 2 - 14, y, 1, 3.8, 1.6, chrome, 20);
+    box(fx, fxWidth / 2 - 14, y, 2, 5, 1, 0.5, 0.15, seam).rotation.z = 0.66;
+  }
+  const reset = group(fx, 0, -182, 2);
+  box(fx, 0, -182, 1.2, 99, 64, 3, 1.5, groove);
+  const resetKey = box(reset, 0, 0, 6, 94, 59, 13, 4, cap);
+  box(reset, 0, 19, 12.84, 23, 3.5, 1.3, 0.58, marker, false);
+  padLabel(reset, 84, "Reset FX");
   const green = flat(0x9ff9b8),
     orange = flat(0xff7943),
     gold = flat(0xfbef82),
@@ -423,14 +450,26 @@ export function hardware(canvas, black) {
     cam.projectionMatrix.elements[8] = 1 - (2 * cx) / w;
     cam.projectionMatrix.elements[9] = (2 * cy) / h - 1;
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-    rig.rotation.set(-pitch, yaw, -roll, "ZXY");
-    const { elapsed: t, hot, levels, pressed, engage } = state;
+    pivot.rotation.set(-pitch, yaw, -roll, "ZXY");
+    rig.position.x = state.deck ? -fxWidth / 2 : 0;
+    softShadow.position.x = 15 - rig.position.x;
+    softShadow.scale.x = p.panelWidth / 440;
+    const { elapsed: t, levels, pressed, engage } = state;
+    const hot = state.control === "fx" ? -1 : state.hot;
     const faceOn = Math.max(0, Math.cos(pitch) * Math.cos(yaw));
     softShadow.visible = floor.visible = faceOn > 0.55;
     floor.material.opacity = 0.42 * smooth((faceOn - 0.55) / 0.36);
     shadow.m.opacity = 0.93 * smooth((faceOn - 0.55) / 0.36);
     workPanel.parent.visible = !state.deck;
     audioPanel.parent.visible = !!state.deck;
+    if (state.deck) {
+      sends.forEach((knob, i) => {
+        knob.rotation.z = -state.fx[i] * 2.44;
+        knob.position.z = 3.4 + (1 - smooth((t - 0.18 - i * 0.06) / 0.65)) * 60;
+      });
+      reset.position.z = pressed === "resetFX" ? -4 : 2;
+      resetKey.material = state.control === "resetFX" ? padGlow : cap;
+    }
     for (const [i, obj] of (state.deck
       ? audioPanel
       : workPanel

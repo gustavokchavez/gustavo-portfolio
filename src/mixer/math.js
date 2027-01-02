@@ -9,6 +9,14 @@ export const two = (x) => String(x).padStart(2, "0");
 // Draw the controls and place their hit areas in the same 440-unit panel.
 export const channelWidth = (count) => 414 / count;
 export const channelX = (i, count) => 13 + (i + 0.5) * channelWidth(count);
+// The playable case adds a master-effects strip beside the four channels.
+export const fxWidth = 114;
+export const fxX = 440 + fxWidth / 2;
+export const effects = [
+  { name: "Echo", y: 106 },
+  { name: "Room", y: 216 },
+  { name: "Drive", y: 326 },
+];
 
 export const graphite = ["#4e86fa", "#ff6939", "#49c982", "#f0c24b"];
 export const nearWhite = ["#3160ee", "#f05b2c", "#35ac90", "#e1af21"];
@@ -66,11 +74,13 @@ export function dimensions(w, h, s) {
   const reveal = smooth(s.elapsed / 1.2);
   const pitch = 0.115 + (s.lift || 0) + 0.075 * (1 - reveal);
   const yaw = (s.spin || 0) - 0.065 * (1 - reveal);
+  const panelWidth = s.deck ? 440 + fxWidth : 440;
   const roll = 0;
   const distance = 1700;
   const front = Math.cos(yaw) * Math.cos(pitch);
   const zoom =
-    Math.min((w * 0.92) / 440, (h * 0.965) / 472) * (1 - 0.096 * (1 - reveal));
+    Math.min((w * (s.deck ? 0.95 : 0.92)) / panelWidth, (h * 0.965) / 472) *
+    (1 - 0.096 * (1 - reveal));
   const cx = w / 2,
     cy = h * (0.494 + 0.082 * (1 - reveal));
   const C = Math.cos(roll),
@@ -80,12 +90,25 @@ export function dimensions(w, h, s) {
     cp = Math.cos(pitch),
     sp = Math.sin(pitch);
   const project = (x, y, z = 0) => {
-    const u = (x - 220) * cyaw + z * syaw,
-      t = -syaw * (x - 220) + z * cyaw,
+    const u = (x - panelWidth / 2) * cyaw + z * syaw,
+      t = -syaw * (x - panelWidth / 2) + z * cyaw,
       v = cp * (236 - y) + sp * t,
       q = cp * t - sp * (236 - y);
     const scale = (zoom * distance) / (distance - q);
     return [cx + (u * C + v * S) * scale, cy + (u * S - v * C) * scale];
   };
-  return { w, h, cx, cy, zoom, distance, roll, pitch, yaw, front, project };
+  return {
+    w,
+    h,
+    cx,
+    cy,
+    zoom,
+    panelWidth,
+    distance,
+    roll,
+    pitch,
+    yaw,
+    front,
+    project,
+  };
 }

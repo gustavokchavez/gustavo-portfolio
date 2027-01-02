@@ -103,7 +103,11 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
   one(".work-path").click();
   await until(() => one(".foot .try-mixer"));
   assert.equal(one(".top .sound"), null);
-  assert.equal(one(".fx"), null);
+  assert.equal(one(".story"), null);
+  assert.equal(one(".frame").inert, false);
+  assert.equal(one(".work-mode").textContent, "Portfolio");
+  assert.match(one(".try-mixer").textContent, /Try the mixer with real music/);
+  assert.equal(one(".tracks"), null);
   assert.equal(all(".key.inspect:not([hidden])").length, 9);
   assert.equal(all("input.key:not([hidden])").length, 0);
   assert.deepEqual(headings, ["Work", "Projects", "Interests"]);
@@ -359,16 +363,40 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
   await until(() => selected(0));
   click('[aria-label="Next interest"]');
   await until(() => selected(1));
+  reduceMotion(false);
+  const rotor = one(".jog-rotor");
+  pointer(wheel, "pointerdown", 335, 422);
+  pointer(wheel, "pointermove", 195, 562);
+  pointer(wheel, "pointerup", 195, 562);
+  await until(() => wheel.classList.contains("hold"));
+  const startAngle = rotor.style.transform;
+  await until(() => rotor.style.transform !== startAngle);
+  pointer(wheel, "pointerdown", 335, 422);
+  await wait(50);
+  const caught = rotor.style.transform;
+  await wait(70);
+  assert.equal(rotor.style.transform, caught);
+  pointer(wheel, "pointerup", 335, 422);
+  await until(() => !wheel.classList.contains("hold"));
+  pointer(wheel, "pointerdown", 335, 422);
+  pointer(wheel, "pointermove", 195, 282);
+  pointer(wheel, "pointerup", 195, 282);
+  await until(() => wheel.classList.contains("hold"));
+  all(".interest-select")[3].click();
+  await until(() => selected(3) && !wheel.classList.contains("hold"));
+  await wait(90);
+  assert.ok(selected(3), "choosing an interest cancels the throw");
+  reduceMotion(true);
   assert.equal(all(".interest-row").length, 4);
   click(".back");
   await until(() => !one(".story"));
   drawn.clear();
   click(".foot .try-mixer");
   await until(
-    () => one(".fx") && pads().length === 4 && !one(".channels").hidden,
+    () => one(".tracks") && pads().length === 4 && !one(".channels").hidden,
   );
   await until(() => drawn.has("GC-18"));
-  assert.equal(all("input.key:not([hidden])").length, 12);
+  assert.equal(all("input.key:not([hidden])").length, 15);
   verifyColumns();
   assert.equal(all(".inspect:not([hidden])").length, 0);
   assert.ok(
@@ -390,7 +418,7 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
   assert.equal(f.getAttribute("aria-valuetext"), "Mute");
 
   assert.equal(one(".try-mixer"), null);
-  assert.match(one(".sound").textContent, /Work mixer/);
+  assert.match(one(".sound").textContent, /Portfolio/);
   assert.equal(all(".strip input[type=file]").length, 4);
   assert.deepEqual(
     all(".strip .launch b").map((el) => el.textContent),
@@ -405,36 +433,28 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
   assert.equal(all(".credits a").length, 5);
   assert.equal(all(".strip [aria-pressed=true]").length, 0);
 
-  const knobs = all(".fx-dial input");
+  const knobs = all("input.key.fx:not([hidden])");
   assert.deepEqual(
     knobs.map((el) => el.getAttribute("aria-label")),
     ["Echo", "Room", "Drive"],
   );
-  assert.ok(
-    knobs.every(
-      (el) =>
-        el.value === "0" &&
-        el.parentNode.style.getPropertyValue("--angle") === "0deg",
-    ),
-  );
+  assert.ok(knobs.every((el) => el.value === "0"));
   for (const dial of knobs) {
     pointer(dial, "pointerdown", 75, 150);
     pointer(dial, "pointermove", 75, 80);
     pointer(dial, "lostpointercapture", 75, 80);
-    await until(() => dial.value === "50");
-    assert.equal(dial.parentNode.style.getPropertyValue("--angle"), "70deg");
+    await until(() => dial.value === "500");
+    assert.equal(dial.getAttribute("aria-valuetext"), "50%");
+    await until(() => drawn.has("50%"));
     dial.dispatchEvent(new w.MouseEvent("dblclick", { bubbles: true }));
-    await until(() => dial.value === "0");
+    assert.equal(dial.value, "0");
   }
-  const input = one(".send input");
-  Object.getOwnPropertyDescriptor(
-    w.HTMLInputElement.prototype,
-    "value",
-  ).set.call(input, "38");
-  input.dispatchEvent(new w.Event("input", { bubbles: true }));
-  await until(() => one(".send output").textContent === "38%");
-  click(".legend button");
-  await until(() => one(".send output").textContent === "0%");
+  knobs[0].value = "380";
+  knobs[0].dispatchEvent(new w.Event("input", { bubbles: true }));
+  assert.equal(knobs[0].getAttribute("aria-valuetext"), "38%");
+  click(".resetFX");
+  assert.equal(knobs[0].value, "0");
+  assert.equal(f.value, "0", "Reset FX leaves channel levels alone");
   click(".sound");
   await until(() => one(".try-mixer") && !one(".inspect").hidden);
   assert.equal(all("input.key:not([hidden])").length, 0);
@@ -450,15 +470,20 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
   await until(() => one(".project-actions button"));
   click(".project-actions button");
   await until(
-    () => !one(".story") && one(".fx") && !one("input.key.levels").hidden,
+    () => !one(".story") && one(".tracks") && !one("input.key.levels").hidden,
   );
   assert.equal(one(".pause"), null);
   assert.equal(one("input.key.levels").getAttribute("aria-valuetext"), "Mute");
+  knobs[1].value = "450";
+  knobs[1].dispatchEvent(new w.Event("input", { bubbles: true }));
+  click(".reset-mix");
+  assert.equal(knobs[1].value, "0");
+  assert.equal(f.value, "780");
   click(".home");
   await until(() => one(".play-path"));
   click(".play-path");
   await until(
-    () => one(".fx") && pads().length === 4 && !one(".channels").hidden,
+    () => one(".tracks") && pads().length === 4 && !one(".channels").hidden,
   );
   assert.ok(
     all(".key.pad").every(
@@ -469,7 +494,7 @@ test("explore sections, flip, re-center and run the audio desk", async (t) => {
   assert.ok(
     all("input.key.pan,input.key.tone").every((el) => el.value === "500"),
   );
-  assert.ok(all(".fx-dial input").every((el) => el.value === "0"));
+  assert.ok(all("input.key.fx").every((el) => el.value === "0"));
   key("Escape");
   await until(() => one(".try-mixer") && pads().length === 3);
   assert.deepEqual(
